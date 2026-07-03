@@ -86,10 +86,17 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET:-supercalifragilisticexpialidociousmysticalsecretsignkeytechdesk2026}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: techdesk
+      DB_USER: techadmin
+      DB_PASSWORD: techsecurepassword
     depends_on:
       eureka-server:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
 
   tenant-service:
