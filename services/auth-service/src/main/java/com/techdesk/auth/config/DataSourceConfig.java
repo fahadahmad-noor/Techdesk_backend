@@ -15,14 +15,15 @@ import javax.sql.DataSource;
 @Configuration
 public class DataSourceConfig {
 
-    // Raw datasource from application.yml — used as the delegate inside TenantAwareDataSource
+    // Raw datasource from application.yml — used as the delegate inside
+    // TenantAwareDataSource
     @Bean(name = "rawDataSource")
-    @ConfigurationProperties(prefix = "spring.datasource")
-    public DataSource rawDataSource() {
-        return DataSourceBuilder.create().build();
+    public DataSource rawDataSource(DataSourceProperties properties) {
+        return properties.initializeDataSourceBuilder().build();
     }
 
-    // Primary datasource — routes every connection to the correct tenant schema automatically
+    // Primary datasource — routes every connection to the correct tenant schema
+    // automatically
     @Primary
     @Bean(name = "dataSource")
     public DataSource dataSource(@Qualifier("rawDataSource") DataSource rawDataSource) {

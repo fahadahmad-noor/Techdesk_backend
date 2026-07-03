@@ -37,7 +37,7 @@ public class TenantHeaderFilterTest {
                 .get("http://company-a.techdesk.com/api/tickets")
                 .header(HttpHeaders.HOST, "company-a.techdesk.com")
                 .build();
-        
+
         MockServerWebExchange exchange = MockServerWebExchange.from(request);
 
         filter.filter(exchange, chain).block();
@@ -50,7 +50,8 @@ public class TenantHeaderFilterTest {
     @Test
     public void testJwtResolution() {
         String payload = "{\"tenant\":\"company-b\"}";
-        String base64Payload = Base64.getUrlEncoder().withoutPadding().encodeToString(payload.getBytes(StandardCharsets.UTF_8));
+        String base64Payload = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(payload.getBytes(StandardCharsets.UTF_8));
         String dummyJwt = "header." + base64Payload + ".signature";
 
         MockServerHttpRequest request = MockServerHttpRequest
@@ -71,7 +72,8 @@ public class TenantHeaderFilterTest {
     @Test
     public void testPrecedenceSubdomainOverJwt() {
         String payload = "{\"tenant\":\"company-jwt\"}";
-        String base64Payload = Base64.getUrlEncoder().withoutPadding().encodeToString(payload.getBytes(StandardCharsets.UTF_8));
+        String base64Payload = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(payload.getBytes(StandardCharsets.UTF_8));
         String dummyJwt = "header." + base64Payload + ".signature";
 
         MockServerHttpRequest request = MockServerHttpRequest

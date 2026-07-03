@@ -1,4 +1,3 @@
--- Create gadget requests table
 CREATE TABLE gadget_requests (
     id UUID PRIMARY KEY,
     employee_id UUID REFERENCES users(id) ON DELETE CASCADE,

@@ -1,4 +1,3 @@
--- Create SLA policies table
 CREATE TABLE sla_policies (
     id UUID PRIMARY KEY,
     category_id UUID REFERENCES ticket_categories(id) ON DELETE CASCADE,

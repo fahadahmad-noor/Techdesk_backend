@@ -44,6 +44,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String token = header.substring(BEARER.length());
 
         try {
+            // P2 fix: reject refresh tokens — they must never be used for API access
+            String tokenType = jwtUtil.extractType(token);
+            if ("refresh".equals(tokenType)) {
+                log.warn("Refresh token rejected on ticket-service — use /api/auth/refresh-token");
+                response.sendError(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED,
+                        "Refresh tokens are not accepted here");
+                return;
+            }
+
             String userId   = jwtUtil.extractUserId(token);
             String role     = jwtUtil.extractRole(token);
             String tenantId = jwtUtil.extractTenantId(token);

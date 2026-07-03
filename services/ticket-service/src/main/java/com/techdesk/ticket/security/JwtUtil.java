@@ -39,4 +39,9 @@ public class JwtUtil {
     public String extractTenantId(String token) {
         return extractAllClaims(token).get("tenantId", String.class);
     }
+
+    // type claim distinguishes "access" from "refresh" tokens
+    public String extractType(String token) {
+        return extractAllClaims(token).get("type", String.class);
+    }
 }

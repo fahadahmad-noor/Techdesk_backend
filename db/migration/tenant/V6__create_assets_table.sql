@@ -1,4 +1,3 @@
--- Create assets table
 CREATE TABLE assets (
     id UUID PRIMARY KEY,
     asset_tag VARCHAR(50) UNIQUE NOT NULL,

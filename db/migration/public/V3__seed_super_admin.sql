@@ -29,7 +29,7 @@ INSERT INTO super_admins (id, email, password_hash, first_name, last_name)
 VALUES (
     'a0000000-0000-0000-0000-000000000001',
     'superadmin@techdesk.io',
-    '$2a$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.',
+    '$2a$12$Yw5yFDDPqgHMXqtLmh3bueHAbm.YaKlmXHHxPM1jnxM6LQVvbQ0rG',
     'Super',
     'Admin'
 )
