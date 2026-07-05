@@ -33,7 +33,7 @@ public class SchemaProvisioningService {
         log.info("Starting schema provisioning for: {}", schemaName);
 
         try {
-            createSchema(schemaName);
+            // createSchema(schemaName);
             runMigrations(schemaName);
             log.info("Schema provisioning completed successfully for: {}", schemaName);
 

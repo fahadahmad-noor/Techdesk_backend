@@ -54,7 +54,6 @@ public class TenantService {
     }
 
     // Creates schema, runs migrations, creates admin user, sends email — rolls back fully on any failure
-    @Transactional
     public TenantResponse createTenant(CreateTenantRequest request) {
         log.info("Processing tenant creation request for: {}", request.getCompanyName());
 

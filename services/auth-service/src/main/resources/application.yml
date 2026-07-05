@@ -13,7 +13,7 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: none
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
@@ -40,8 +40,17 @@ spring:
 
 jwt:
   secret: ${JWT_SECRET:supercalifragilisticexpialidociousmysticalsecretsignkeytechdesk2026}
-  access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
+  access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:3600000}
   refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+
+# Super Admin Initialization
+# Production environment MUST provide SUPER_ADMIN_PASSWORD, otherwise the app will fail-fast and crash.
+techdesk:
+  admin:
+    email: ${SUPER_ADMIN_EMAIL:superadmin@techdesk.io}
+    password: ${SUPER_ADMIN_PASSWORD}
+    first-name: ${SUPER_ADMIN_FIRST_NAME:Super}
+    last-name: ${SUPER_ADMIN_LAST_NAME:Admin}
 
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:5173}

@@ -1,0 +1,19 @@
+{
+  "id": "techdesk-phase3-env",
+  "name": "TechDesk Phase 3 - Local",
+  "values": [
+    { "key": "BASE_URL",         "value": "http://localhost:8080",       "enabled": true },
+    { "key": "MAILHOG_URL",      "value": "http://localhost:8025",       "enabled": true },
+    { "key": "SA_EMAIL",         "value": "superadmin@techdesk.io",      "enabled": true },
+    { "key": "SA_PASSWORD",      "value": "SuperAdmin123!",              "enabled": true },
+    { "key": "SA_ACCESS_TOKEN",  "value": "",                            "enabled": true },
+    { "key": "SA_REFRESH_TOKEN", "value": "",                            "enabled": true },
+    { "key": "OLD_REFRESH_TOKEN","value": "",                            "enabled": true },
+    { "key": "TENANT_ID",        "value": "",                            "enabled": true },
+    { "key": "TENANT_SCHEMA",    "value": "",                            "enabled": true },
+    { "key": "RESET_TOKEN",      "value": "",                            "enabled": true },
+    { "key": "TENANT_ADMIN_EMAIL","value": "admin@acmecorp-test.com",    "enabled": true },
+    { "key": "TENANT_ADMIN_PASS","value": "",                            "enabled": true }
+  ],
+  "_postman_variable_scope": "environment"
+}
