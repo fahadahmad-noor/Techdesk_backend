@@ -21,19 +21,20 @@ public class SchemaProvisioningService {
     private final String tenantMigrationLocation;
 
     public SchemaProvisioningService(JdbcTemplate jdbcTemplate,
-                                     DataSource dataSource,
-                                     @Value("${app.tenant-migration-location}") String tenantMigrationLocation) {
+            DataSource dataSource,
+            @Value("${app.tenant-migration-location}") String tenantMigrationLocation) {
         this.jdbcTemplate = jdbcTemplate;
         this.dataSource = dataSource;
         this.tenantMigrationLocation = tenantMigrationLocation;
     }
 
-    // Runs CREATE SCHEMA then Flyway — on any error, rolls back with DROP SCHEMA CASCADE
+    // Runs CREATE SCHEMA then Flyway — on any error, rolls back with DROP SCHEMA
+    // CASCADE
     public void provisionSchema(String schemaName) {
         log.info("Starting schema provisioning for: {}", schemaName);
 
         try {
-            // createSchema(schemaName);
+            createSchema(schemaName);
             runMigrations(schemaName);
             log.info("Schema provisioning completed successfully for: {}", schemaName);
 
@@ -50,13 +51,16 @@ public class SchemaProvisioningService {
         log.info("Schema created: {}", schemaName);
     }
 
-    // Builds a Flyway instance pointing at the new schema and runs all V1-V11 migration scripts
+    // Builds a Flyway instance pointing at the new schema and runs all V1-V11 migration scripts.
+    // createSchemas(false) is intentional — we create the schema explicitly above so Flyway
+    // does not race with us trying to CREATE the same schema a second time.
     private void runMigrations(String schemaName) {
         log.debug("Running Flyway migrations against schema: {}", schemaName);
 
         Flyway flyway = Flyway.configure()
                 .dataSource(dataSource)
                 .schemas(schemaName)
+                .createSchemas(false)
                 .locations(tenantMigrationLocation)
                 .baselineOnMigrate(false)
                 .load();
@@ -65,14 +69,16 @@ public class SchemaProvisioningService {
         log.info("Flyway migrations completed for schema: {}", schemaName);
     }
 
-    // Best-effort cleanup — errors here are suppressed so the original exception propagates
+    // Best-effort cleanup — errors here are suppressed so the original exception
+    // propagates
     private void attemptRollback(String schemaName) {
         try {
             log.warn("Rolling back: dropping schema {}", schemaName);
             jdbcTemplate.execute("DROP SCHEMA IF EXISTS \"" + schemaName + "\" CASCADE");
             log.info("Rollback successful: schema {} has been dropped.", schemaName);
         } catch (Exception rollbackEx) {
-            log.error("CRITICAL: Rollback failed for schema {}. Manual cleanup may be required.", schemaName, rollbackEx);
+            log.error("CRITICAL: Rollback failed for schema {}. Manual cleanup may be required.", schemaName,
+                    rollbackEx);
         }
     }
 }

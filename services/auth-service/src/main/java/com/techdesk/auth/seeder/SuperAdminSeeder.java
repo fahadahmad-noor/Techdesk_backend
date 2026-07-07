@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -39,9 +40,13 @@ public class SuperAdminSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        if (superAdminRepository.count() == 0) {
-            log.info("No Super Admins found. Provisioning initial Super Admin from environment secrets...");
+        // existsByEmail is safe under concurrent startup; count() has a TOCTOU race
+        if (superAdminRepository.existsByEmail(adminEmail)) {
+            log.debug("Super Admin '{}' already exists. Skipping initialization.", adminEmail);
+            return;
+        }
 
+        try {
             SuperAdmin superAdmin = new SuperAdmin();
             superAdmin.setId(UUID.randomUUID());
             superAdmin.setEmail(adminEmail);
@@ -53,10 +58,11 @@ public class SuperAdminSeeder implements CommandLineRunner {
             superAdmin.setCreatedAt(LocalDateTime.now());
 
             superAdminRepository.save(superAdmin);
-
             log.info("Successfully provisioned initial Super Admin: {}", adminEmail);
-        } else {
-            log.debug("Super Admin already exists. Skipping initialization.");
+
+        } catch (DataIntegrityViolationException e) {
+            // Another instance beat us to it — not an error
+            log.info("Super Admin '{}' was provisioned by another instance. Skipping.", adminEmail);
         }
     }
 }

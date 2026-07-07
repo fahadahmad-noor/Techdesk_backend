@@ -61,12 +61,14 @@ public class AuthService {
     // Verifies credentials via Spring Security then returns a JWT access + refresh token pair.
     // Super Admins live in public.super_admins — checked first before falling back to the tenant users table.
     public TokenResponse login(LoginRequest request) {
+        // Normalize email before any lookup — prevents case-sensitivity mismatch
+        String email = request.getEmail().toLowerCase().trim();
+
         authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        request.getEmail(), request.getPassword()));
+                new UsernamePasswordAuthenticationToken(email, request.getPassword()));
 
         // Check public.super_admins first — Super Admin has no row in any tenant users table
-        SuperAdmin superAdmin = superAdminRepository.findByEmail(request.getEmail()).orElse(null);
+        SuperAdmin superAdmin = superAdminRepository.findByEmail(email).orElse(null);
         if (superAdmin != null) {
             String role        = superAdmin.getRole();
             List<String> perms = RolePermissionMapper.getPermissions(role);
@@ -83,9 +85,9 @@ public class AuthService {
         }
 
         // Regular tenant user — schema already set in TenantContextHolder by the request interceptor
-        User user = userRepository.findByEmail(request.getEmail())
+        User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UserNotFoundException(
-                        "User not found: " + request.getEmail()));
+                        "User not found: " + email));
 
         String tenantId    = TenantContextHolder.getCurrentSchema();
         String role        = user.getRole();
@@ -115,10 +117,12 @@ public class AuthService {
     }
 
     // Sends a password reset link — always returns the same message to prevent email enumeration.
-    // Checks both super_admins and tenant users tables so both account types can reset passwords.
+    // Normalizes email to lowercase before lookup to avoid case-mismatch misses.
     public MessageResponse forgotPassword(ForgotPasswordRequest request) {
+        String email = request.getEmail().toLowerCase().trim();
+
         // Check super_admins first
-        SuperAdmin superAdmin = superAdminRepository.findByEmail(request.getEmail()).orElse(null);
+        SuperAdmin superAdmin = superAdminRepository.findByEmail(email).orElse(null);
         if (superAdmin != null) {
             String resetToken = UUID.randomUUID().toString();
 
@@ -133,7 +137,7 @@ public class AuthService {
             log.info("Password reset token generated for super admin {}", superAdmin.getEmail());
         } else {
             // Regular tenant user fallback
-            userRepository.findByEmail(request.getEmail()).ifPresent(user -> {
+            userRepository.findByEmail(email).ifPresent(user -> {
                 String resetToken = UUID.randomUUID().toString();
 
                 PasswordResetToken resetRecord = new PasswordResetToken();
@@ -171,13 +175,14 @@ public class AuthService {
         SuperAdmin superAdmin = superAdminRepository.findById(userId).orElse(null);
         if (superAdmin != null) {
             superAdmin.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
-            // SuperAdminRepository extends JpaRepository — save() is available
             superAdminRepository.save(superAdmin);
 
             resetRecord.setUsed(true);
             passwordResetTokenRepository.save(resetRecord);
 
             tokenService.invalidateAllForUser(superAdmin.getId());
+            tokenService.logSecurityEvent(superAdmin.getId(), "public",
+                    "PASSWORD_RESET", "USER", superAdmin.getId().toString());
 
             log.info("Password reset successful for super admin userId={}", superAdmin.getId());
             return new MessageResponse("Password reset successful. Please log in again.", true);
@@ -195,6 +200,8 @@ public class AuthService {
 
         // Revoke all sessions so the user has to log in with the new password
         tokenService.invalidateAllForUser(user.getId());
+        tokenService.logSecurityEvent(user.getId(), TenantContextHolder.getCurrentSchema(),
+                "PASSWORD_RESET", "USER", user.getId().toString());
 
         log.info("Password reset successful for userId={}", user.getId());
         return new MessageResponse("Password reset successful. Please log in again.", true);

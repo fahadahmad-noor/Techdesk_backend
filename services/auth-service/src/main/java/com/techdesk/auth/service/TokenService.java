@@ -113,8 +113,9 @@ public class TokenService {
     }
 
     // Writes a security event to audit_logs — will be replaced with ApplicationEvent in Phase 6.3
-    private void logSecurityEvent(UUID actorId, String tenantId,
-                                  String action, String entityType, String entityId) {
+    // Package-private so AuthService (same package) can call it for password reset auditing
+    void logSecurityEvent(UUID actorId, String tenantId,
+                          String action, String entityType, String entityId) {
         try {
             AuditLog event = new AuditLog();
             event.setId(UUID.randomUUID());
@@ -122,8 +123,7 @@ public class TokenService {
             event.setTenantId(tenantId);
             event.setAction(action);
             event.setEntityType(entityType);
-            event.setEntityId(UUID.fromString(entityId.replace("-", "")
-                    .replaceAll("(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})", "$1-$2-$3-$4-$5")));
+            event.setEntityId(UUID.fromString(entityId)); // entityId is already a UUID string
             event.setTimestamp(LocalDateTime.now());
             auditLogRepository.save(event);
         } catch (Exception e) {

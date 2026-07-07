@@ -10,4 +10,6 @@ import java.util.UUID;
 public interface SuperAdminRepository extends JpaRepository<SuperAdmin, UUID> {
 
     Optional<SuperAdmin> findByEmail(String email);
+
+    boolean existsByEmail(String email);
 }

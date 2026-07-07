@@ -8,8 +8,10 @@ public final class TenantContext {
 
     private static final Logger log = LoggerFactory.getLogger(TenantContext.class);
 
-    // InheritableThreadLocal so async tasks spawned from a request thread inherit the tenant
-    private static final InheritableThreadLocal<TenantInfo> holder = new InheritableThreadLocal<>();
+    // ThreadLocal — cleared after every request by TenantCleanupInterceptor.
+    // InheritableThreadLocal is intentionally avoided: it propagates into pooled child threads
+    // causing tenant context leaks. Async propagation must be explicit via a TenantAwareTaskDecorator.
+    private static final ThreadLocal<TenantInfo> holder = new ThreadLocal<>();
 
     public record TenantInfo(String tenantId, String schemaName) {}
 

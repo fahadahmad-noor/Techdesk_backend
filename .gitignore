@@ -30,3 +30,7 @@ frontend/
 
 # Temporary scripts
 scratch/
+
+# Postman collections
+postman/
+.postman/

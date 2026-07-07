@@ -1,15 +1,19 @@
+# Test profile — overrides application.yml during `mvn test` / CI/CD pipeline.
+# Hibernate validates ALL @Entity mappings against the live test database.
 spring:
-  datasource:
-    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
   jpa:
     hibernate:
-      ddl-auto: create-drop
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.H2Dialect
-        multiTenancy: SCHEMA
+      ddl-auto: validate
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:techdesk}
+    username: ${DB_USER:techadmin}
+    password: ${DB_PASSWORD:techsecurepassword}
+
   flyway:
+    enabled: true
+    locations: classpath:db/migration/public
+
+eureka:
+  client:
     enabled: false

@@ -2,9 +2,11 @@ package com.techdesk.auth.service;
 
 import com.techdesk.auth.dto.request.LoginRequest;
 import com.techdesk.auth.dto.response.TokenResponse;
+import com.techdesk.auth.entity.SuperAdmin;
 import com.techdesk.auth.entity.User;
 import com.techdesk.auth.exception.UserNotFoundException;
 import com.techdesk.auth.repository.PasswordResetTokenRepository;
+import com.techdesk.auth.repository.SuperAdminRepository;
 import com.techdesk.auth.repository.UserRepository;
 import com.techdesk.auth.util.JwtUtil;
 import org.junit.jupiter.api.DisplayName;
@@ -35,6 +37,7 @@ import static org.mockito.Mockito.*;
 class AuthServiceTest {
 
     @Mock private UserRepository userRepository;
+    @Mock private SuperAdminRepository superAdminRepository;
     @Mock private PasswordResetTokenRepository passwordResetTokenRepository;
     @Mock private TokenService tokenService;
     @Mock private EmailService emailService;
@@ -61,6 +64,8 @@ class AuthServiceTest {
     @DisplayName("Login with valid credentials returns token pair")
     void login_validCredentials_returnsTokenPair() {
         User user = buildUser("EMPLOYEE");
+        // SuperAdminRepository returns empty — falls through to tenant user path
+        when(superAdminRepository.findByEmail("test@company.com")).thenReturn(Optional.empty());
         when(userRepository.findByEmail("test@company.com"))
                 .thenReturn(Optional.of(user));
         when(jwtUtil.generateAccessToken(any(), any(), anyString(), any()))
@@ -100,6 +105,7 @@ class AuthServiceTest {
     @DisplayName("JWT payload contains userId, tenantId, role, permissions for IT_MANAGER")
     void login_itManager_jwtContainsCorrectClaims() {
         User user = buildUser("IT_MANAGER");
+        when(superAdminRepository.findByEmail(anyString())).thenReturn(Optional.empty());
         when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(user));
         when(jwtUtil.generateAccessToken(
                 eq(user.getId()),

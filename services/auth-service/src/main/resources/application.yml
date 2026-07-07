@@ -39,8 +39,8 @@ spring:
             enable: false
 
 jwt:
-  secret: ${JWT_SECRET:supercalifragilisticexpialidociousmysticalsecretsignkeytechdesk2026}
-  access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:3600000}
+  secret: ${JWT_SECRET}    # no default — missing env var = startup failure
+  access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
   refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
 
 # Super Admin Initialization
@@ -64,7 +64,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health    # metrics and info are not public — protect with network ACL in production
   endpoint:
     health:
-      show-details: always
+      show-details: when-authorized

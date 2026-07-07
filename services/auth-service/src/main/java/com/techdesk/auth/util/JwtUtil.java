@@ -3,6 +3,8 @@ package com.techdesk.auth.util;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +17,8 @@ import java.util.UUID;
 // Stateless JWT helper — only generates and parses tokens, no DB or Redis calls
 @Component
 public class JwtUtil {
+
+    private static final Logger log = LoggerFactory.getLogger(JwtUtil.class);
 
     private final SecretKey signingKey;
     private final long accessExpirationMs;
@@ -91,11 +95,12 @@ public class JwtUtil {
         return extractAllClaims(token).getExpiration().before(new Date());
     }
 
-    // Returns false on any parse error — callers don't need to handle JwtException
+    // Returns false only on JWT parse/signature errors — other exceptions propagate normally
     public boolean isTokenValid(String token) {
         try {
             return !isTokenExpired(token);
-        } catch (Exception e) {
+        } catch (io.jsonwebtoken.JwtException e) {
+            log.warn("JWT validation failed: {}", e.getMessage());
             return false;
         }
     }

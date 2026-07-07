@@ -6,7 +6,7 @@ import com.techdesk.tenant.entity.TenantStatus;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-// Response DTO for tenant creation and listing endpoints
+// Returned only from POST /api/v1/tenants — includes adminEmail (known only at creation time)
 public class TenantResponse {
 
     private UUID id;
