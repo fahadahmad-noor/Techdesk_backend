@@ -7,6 +7,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.techdesk.common.multitenancy.TenantContext;
+import com.techdesk.common.multitenancy.TenantIsolationException;
+import com.techdesk.common.multitenancy.TenantConnectionProvider;
+import com.techdesk.common.multitenancy.TenantIsolationGuard;
+import com.techdesk.common.multitenancy.TenantSchemaResolver;
+
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.ResultSet;

@@ -1,14 +1,14 @@
 package com.techdesk.ticket.config;
 
-import com.techdesk.ticket.multitenancy.TenantConnectionProvider;
-import com.techdesk.ticket.multitenancy.TenantIsolationGuard;
-import com.techdesk.ticket.multitenancy.TenantSchemaResolver;
+import com.techdesk.common.multitenancy.TenantConnectionProvider;
+import com.techdesk.common.multitenancy.TenantIsolationGuard;
+import com.techdesk.common.multitenancy.TenantSchemaResolver;
 import org.hibernate.cfg.AvailableSettings;
 import org.springframework.boot.autoconfigure.orm.jpa.HibernatePropertiesCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-// Wires the three Hibernate multi-tenancy SPI components into the JPA EntityManagerFactory
+// Wires the three Hibernate multi-tenancy SPI components into the EntityManagerFactory
 @Configuration
 public class HibernateMultiTenancyConfig {
 
@@ -29,7 +29,6 @@ public class HibernateMultiTenancyConfig {
         return props -> {
             props.put(AvailableSettings.MULTI_TENANT_CONNECTION_PROVIDER, connectionProvider);
             props.put(AvailableSettings.MULTI_TENANT_IDENTIFIER_RESOLVER, resolver);
-            // StatementInspector key — Hibernate 6 property name
             props.put("hibernate.session_factory.statement_inspector", isolationGuard);
         };
     }

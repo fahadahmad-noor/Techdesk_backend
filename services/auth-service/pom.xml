@@ -12,6 +12,13 @@
     <artifactId>auth-service</artifactId>
 
     <dependencies>
+        <!-- Shared security, multi-tenancy, and exception handling -->
+        <dependency>
+            <groupId>com.techdesk</groupId>
+            <artifactId>techdesk-common</artifactId>
+            <version>1.0.0</version>
+        </dependency>
+
         <!-- Web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

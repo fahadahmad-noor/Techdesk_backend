@@ -4,6 +4,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.techdesk.common.multitenancy.TenantContext;
+import com.techdesk.common.multitenancy.TenantIsolationException;
+import com.techdesk.common.multitenancy.TenantIsolationGuard;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;

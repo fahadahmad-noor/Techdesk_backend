@@ -12,6 +12,13 @@
     <artifactId>tenant-service</artifactId>
 
     <dependencies>
+        <!-- Shared security, multi-tenancy, and exception handling -->
+        <dependency>
+            <groupId>com.techdesk</groupId>
+            <artifactId>techdesk-common</artifactId>
+            <version>1.0.0</version>
+        </dependency>
+
         <!-- Web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -53,24 +60,6 @@
             <artifactId>flyway-core</artifactId>
         </dependency>
 
-        <!-- JWT (JJWT 0.12.x — validates the Bearer token to authenticate and authorize callers) -->
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-api</artifactId>
-            <version>0.12.6</version>
-        </dependency>
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-impl</artifactId>
-            <version>0.12.6</version>
-            <scope>runtime</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-jackson</artifactId>
-            <version>0.12.6</version>
-            <scope>runtime</scope>
-        </dependency>
 
         <!-- Mail (sends welcome/invite email to the new Company Admin via MailHog in local dev) -->
         <dependency>
