@@ -1,4 +1,4 @@
-version: '3.8'
+# docker-compose.yml — local dev only. All secrets must be set in .env (see .env.example)
 
 services:
   postgres:
@@ -18,16 +18,16 @@ services:
       timeout: 5s
       retries: 5
 
-  pgadmin:
-    image: dpage/pgadmin4:8
-    container_name: pgadmin
-    ports:
-      - "5050:80"
-    environment:
-      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@techdesk.com}
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
-    depends_on:
-      - postgres
+#  pgadmin:
+#    image: dpage/pgadmin4:8
+#    container_name: pgadmin
+#    ports:
+#      - "5050:80"
+#    environment:
+#      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@techdesk.com}
+#      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+#    depends_on:
+#      - postgres
 
 
   redis:
@@ -56,10 +56,10 @@ services:
     ports:
       - "8761:8761"
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8761/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8761 || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   api-gateway:
     build:
@@ -70,8 +70,20 @@ services:
       - "8080:8080"
     environment:
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     depends_on:
       eureka-server:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      tenant-service:
+        condition: service_healthy
+      ticket-service:
         condition: service_healthy
 
   auth-service:
@@ -85,11 +97,30 @@ services:
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      JWT_SECRET: ${JWT_SECRET:-supercalifragilisticexpialidociousmysticalsecretsignkeytechdesk2026}
+      JWT_SECRET: ${JWT_SECRET}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      MAIL_HOST: mailhog
+      MAIL_PORT: 1025
+      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD}
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL}
+      SUPER_ADMIN_FIRST_NAME: ${SUPER_ADMIN_FIRST_NAME}
+      SUPER_ADMIN_LAST_NAME: ${SUPER_ADMIN_LAST_NAME}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8081/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
     depends_on:
       eureka-server:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
 
   tenant-service:
@@ -103,34 +134,42 @@ services:
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_NAME: techdesk
-      DB_USER: techadmin
-      DB_PASSWORD: techsecurepassword
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      MAIL_HOST: mailhog
+      MAIL_PORT: 1025
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8082/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
     depends_on:
       postgres:
         condition: service_healthy
       eureka-server:
         condition: service_healthy
 
-  user-service:
-    build:
-      context: ./services/user-service
-      dockerfile: Dockerfile
-    container_name: user-service
-    ports:
-      - "8083:8083"
-    environment:
-      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: techdesk
-      DB_USER: techadmin
-      DB_PASSWORD: techsecurepassword
-    depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
+#  user-service:
+#    build:
+#      context: ./services/user-service
+#      dockerfile: Dockerfile
+#    container_name: user-service
+#    ports:
+#      - "8083:8083"
+#    environment:
+#      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+#      DB_HOST: postgres
+#      DB_PORT: 5432
+#      DB_NAME: techdesk
+#      DB_USER: techadmin
+#      DB_PASSWORD: techsecurepassword
+#    depends_on:
+#      postgres:
+#        condition: service_healthy
+#      eureka-server:
+#        condition: service_healthy
 
   ticket-service:
     build:
@@ -143,147 +182,153 @@ services:
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_NAME: techdesk
-      DB_USER: techadmin
-      DB_PASSWORD: techsecurepassword
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8084/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
     depends_on:
       postgres:
         condition: service_healthy
       eureka-server:
         condition: service_healthy
 
-  asset-service:
-    build:
-      context: ./services/asset-service
-      dockerfile: Dockerfile
-    container_name: asset-service
-    ports:
-      - "8085:8085"
-    environment:
-      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: techdesk
-      DB_USER: techadmin
-      DB_PASSWORD: techsecurepassword
-    depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
-
-  gadget-service:
-    build:
-      context: ./services/gadget-service
-      dockerfile: Dockerfile
-    container_name: gadget-service
-    ports:
-      - "8086:8086"
-    environment:
-      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: techdesk
-      DB_USER: techadmin
-      DB_PASSWORD: techsecurepassword
-    depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
-
-  file-service:
-    build:
-      context: ./services/file-service
-      dockerfile: Dockerfile
-    container_name: file-service
-    ports:
-      - "8087:8087"
-    environment:
-      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
-    depends_on:
-      eureka-server:
-        condition: service_healthy
-
-  notification-service:
-    build:
-      context: ./services/notification-service
-      dockerfile: Dockerfile
-    container_name: notification-service
-    ports:
-      - "8088:8088"
-    environment:
-      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: techdesk
-      DB_USER: techadmin
-      DB_PASSWORD: techsecurepassword
-    depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
-
-  sla-service:
-    build:
-      context: ./services/sla-service
-      dockerfile: Dockerfile
-    container_name: sla-service
-    ports:
-      - "8089:8089"
-    environment:
-      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: techdesk
-      DB_USER: techadmin
-      DB_PASSWORD: techsecurepassword
-    depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
-
-  report-service:
-    build:
-      context: ./services/report-service
-      dockerfile: Dockerfile
-    container_name: report-service
-    ports:
-      - "8090:8090"
-    environment:
-      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: techdesk
-      DB_USER: techadmin
-      DB_PASSWORD: techsecurepassword
-    depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
-
-  audit-service:
-    build:
-      context: ./services/audit-service
-      dockerfile: Dockerfile
-    container_name: audit-service
-    ports:
-      - "8091:8091"
-    environment:
-      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: techdesk
-      DB_USER: techadmin
-      DB_PASSWORD: techsecurepassword
-    depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
+#  asset-service:
+#    build:
+#      context: ./services/asset-service
+#      dockerfile: Dockerfile
+#    container_name: asset-service
+#    ports:
+#      - "8085:8085"
+#    environment:
+#      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+#      DB_HOST: postgres
+#      DB_PORT: 5432
+#      DB_NAME: techdesk
+#      DB_USER: techadmin
+#      DB_PASSWORD: techsecurepassword
+#    depends_on:
+#      postgres:
+#        condition: service_healthy
+#      eureka-server:
+#        condition: service_healthy
+#
+#  gadget-service:
+#    build:
+#      context: ./services/gadget-service
+#      dockerfile: Dockerfile
+#    container_name: gadget-service
+#    ports:
+#      - "8086:8086"
+#    environment:
+#      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+#      DB_HOST: postgres
+#      DB_PORT: 5432
+#      DB_NAME: techdesk
+#      DB_USER: techadmin
+#      DB_PASSWORD: techsecurepassword
+#    depends_on:
+#      postgres:
+#        condition: service_healthy
+#      eureka-server:
+#        condition: service_healthy
+#
+#  file-service:
+#    build:
+#      context: ./services/file-service
+#      dockerfile: Dockerfile
+#    container_name: file-service
+#    ports:
+#      - "8087:8087"
+#    environment:
+#      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+#    depends_on:
+#      eureka-server:
+#        condition: service_healthy
+#
+#  notification-service:
+#    build:
+#      context: ./services/notification-service
+#      dockerfile: Dockerfile
+#    container_name: notification-service
+#    ports:
+#      - "8088:8088"
+#    environment:
+#      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+#      DB_HOST: postgres
+#      DB_PORT: 5432
+#      DB_NAME: techdesk
+#      DB_USER: techadmin
+#      DB_PASSWORD: techsecurepassword
+#    depends_on:
+#      postgres:
+#        condition: service_healthy
+#      eureka-server:
+#        condition: service_healthy
+#
+#  sla-service:
+#    build:
+#      context: ./services/sla-service
+#      dockerfile: Dockerfile
+#    container_name: sla-service
+#    ports:
+#      - "8089:8089"
+#    environment:
+#      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+#      DB_HOST: postgres
+#      DB_PORT: 5432
+#      DB_NAME: techdesk
+#      DB_USER: techadmin
+#      DB_PASSWORD: techsecurepassword
+#    depends_on:
+#      postgres:
+#        condition: service_healthy
+#      eureka-server:
+#        condition: service_healthy
+#
+#  report-service:
+#    build:
+#      context: ./services/report-service
+#      dockerfile: Dockerfile
+#    container_name: report-service
+#    ports:
+#      - "8090:8090"
+#    environment:
+#      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+#      DB_HOST: postgres
+#      DB_PORT: 5432
+#      DB_NAME: techdesk
+#      DB_USER: techadmin
+#      DB_PASSWORD: techsecurepassword
+#    depends_on:
+#      postgres:
+#        condition: service_healthy
+#      eureka-server:
+#        condition: service_healthy
+#
+#  audit-service:
+#    build:
+#      context: ./services/audit-service
+#      dockerfile: Dockerfile
+#    container_name: audit-service
+#    ports:
+#      - "8091:8091"
+#    environment:
+#      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+#      DB_HOST: postgres
+#      DB_PORT: 5432
+#      DB_NAME: techdesk
+#      DB_USER: techadmin
+#      DB_PASSWORD: techsecurepassword
+#    depends_on:
+#      postgres:
+#        condition: service_healthy
+#      eureka-server:
+#        condition: service_healthy
 
 volumes:
   postgres_data:

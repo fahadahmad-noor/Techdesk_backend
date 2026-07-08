@@ -1,4 +1,3 @@
--- Create users table
 CREATE TABLE users (
     id UUID PRIMARY KEY,
     email VARCHAR(100) UNIQUE NOT NULL,

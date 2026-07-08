@@ -3,6 +3,7 @@ package com.techdesk.tenant.service;
 import com.techdesk.tenant.dto.request.CreateTenantRequest;
 import com.techdesk.tenant.dto.request.UpdateTenantStatusRequest;
 import com.techdesk.tenant.dto.response.TenantResponse;
+import com.techdesk.tenant.dto.response.TenantSummaryResponse;
 import com.techdesk.tenant.entity.Tenant;
 import com.techdesk.tenant.entity.TenantPlan;
 import com.techdesk.tenant.entity.TenantStatus;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 // Handles the full tenant onboarding flow — schema creation, migrations, admin user, and email
@@ -28,6 +30,9 @@ import java.util.stream.Collectors;
 public class TenantService {
 
     private static final Logger log = LoggerFactory.getLogger(TenantService.class);
+
+    // Whitelist regex — must match TenantConnectionProvider's SAFE_SCHEMA
+    private static final Pattern SAFE_SCHEMA = Pattern.compile("^tenant_[a-z0-9_]+$");
 
     // Excludes visually ambiguous characters like 0/O and l/I to reduce copy-paste errors
     private static final String TEMP_PASSWORD_CHARS =
@@ -53,8 +58,8 @@ public class TenantService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    // Creates schema, runs migrations, creates admin user, sends email — rolls back fully on any failure
-    @Transactional
+    // Creates schema, runs migrations, creates admin user, sends email.
+    // On any failure after the tenant record is saved, the record is deleted to prevent ghost PENDING tenants.
     public TenantResponse createTenant(CreateTenantRequest request) {
         log.info("Processing tenant creation request for: {}", request.getCompanyName());
 
@@ -83,25 +88,37 @@ public class TenantService {
             throw new TenantAlreadyExistsException(request.getCompanyName());
         }
 
-        schemaProvisioningService.provisionSchema(schemaName);
+        try {
+            schemaProvisioningService.provisionSchema(schemaName);
 
-        String temporaryPassword = generateTemporaryPassword();
-        String hashedPassword = passwordEncoder.encode(temporaryPassword);
+            String temporaryPassword = generateTemporaryPassword();
+            String hashedPassword = passwordEncoder.encode(temporaryPassword);
 
-        createDefaultAdminUser(schemaName, request, hashedPassword);
+            createDefaultAdminUser(schemaName, request, hashedPassword);
 
-        // Email failure is non-fatal — tenant is already active at this point
-        emailService.sendWelcomeEmail(
-                request.getAdminEmail(),
-                request.getAdminFirstName(),
-                request.getCompanyName(),
-                temporaryPassword
-        );
+            // Email failure is non-fatal — tenant is already active at this point
+            emailService.sendWelcomeEmail(
+                    request.getAdminEmail(),
+                    request.getAdminFirstName(),
+                    request.getCompanyName(),
+                    temporaryPassword
+            );
 
-        tenant.setStatus(TenantStatus.ACTIVE);
-        tenantRepository.save(tenant);
+            tenant.setStatus(TenantStatus.ACTIVE);
+            tenantRepository.save(tenant);
 
-        log.info("Tenant '{}' successfully onboarded with schema '{}'.", request.getCompanyName(), schemaName);
+            log.info("Tenant '{}' successfully onboarded with schema '{}'.", request.getCompanyName(), schemaName);
+
+        } catch (Exception ex) {
+            // Clean up the orphan tenant record so it doesn't stay as PENDING forever
+            log.error("Tenant onboarding failed for '{}'. Cleaning up tenant record.", request.getCompanyName(), ex);
+            try {
+                tenantRepository.delete(tenant);
+            } catch (Exception cleanupEx) {
+                log.error("CRITICAL: Failed to clean up orphan tenant record id={}. Manual cleanup required.", tenant.getId(), cleanupEx);
+            }
+            throw ex;
+        }
 
         return new TenantResponse(
                 tenant.getId(),
@@ -116,34 +133,36 @@ public class TenantService {
 
     // Returns paginated tenants, optionally filtered by status
     @Transactional(readOnly = true)
-    public Page<TenantResponse> getAllTenants(TenantStatus status, Pageable pageable) {
+    public Page<TenantSummaryResponse> getAllTenants(TenantStatus status, Pageable pageable) {
         Page<Tenant> tenants = (status != null)
                 ? tenantRepository.findByStatus(status, pageable)
                 : tenantRepository.findAll(pageable);
 
-        return tenants.map(t -> new TenantResponse(
-                t.getId(), t.getName(), t.getSchemaName(),
-                t.getStatus(), t.getPlan(), null, t.getCreatedAt()
-        ));
+        return tenants.map(this::toSummary);
     }
 
-    // Updates tenant to ACTIVE or SUSPENDED — dirty-checking flushes the change automatically
+    // Fetches a single tenant by ID — returns 404 via TenantNotFoundException if not found
+    @Transactional(readOnly = true)
+    public TenantSummaryResponse getTenantById(UUID tenantId) {
+        Tenant tenant = tenantRepository.findById(tenantId)
+                .orElseThrow(() -> new TenantNotFoundException(tenantId.toString()));
+        return toSummary(tenant);
+    }
+
+    // Updates tenant to ACTIVE or SUSPENDED
     @Transactional
-    public TenantResponse updateTenantStatus(UUID tenantId, UpdateTenantStatusRequest request) {
+    public TenantSummaryResponse updateTenantStatus(UUID tenantId, UpdateTenantStatusRequest request) {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new TenantNotFoundException(tenantId.toString()));
 
+        // valueOf() is safe here — @Pattern on the DTO already validated the string is ACTIVE or SUSPENDED
         TenantStatus newStatus = TenantStatus.valueOf(request.getStatus());
         tenant.setStatus(newStatus);
-
         tenantRepository.save(tenant);
-        
+
         log.info("Tenant '{}' status updated to {}.", tenant.getName(), newStatus);
 
-        return new TenantResponse(
-                tenant.getId(), tenant.getName(), tenant.getSchemaName(),
-                tenant.getStatus(), tenant.getPlan(), null, tenant.getCreatedAt()
-        );
+        return toSummary(tenant);
     }
 
     // Converts company name to a valid PostgreSQL schema name e.g. "Acme Corp" -> "tenant_acme_corp"
@@ -156,7 +175,6 @@ public class TenantService {
         return "tenant_" + normalized;
     }
 
-    // Generates a 14-char secure random password using SecureRandom
     private String generateTemporaryPassword() {
         return SECURE_RANDOM
                 .ints(14, 0, TEMP_PASSWORD_CHARS.length())
@@ -164,8 +182,14 @@ public class TenantService {
                 .collect(Collectors.joining());
     }
 
-    // Inserts the first COMPANY_ADMIN directly into the new schema using raw SQL — JPA routing comes in Phase 3.4
+    // Inserts the first COMPANY_ADMIN directly into the new schema using raw SQL.
+    // schemaName is validated against SAFE_SCHEMA before use — SQL injection is not possible.
     private void createDefaultAdminUser(String schemaName, CreateTenantRequest request, String hashedPassword) {
+        // Defense-in-depth: re-validate schema name before embedding in SQL
+        if (!SAFE_SCHEMA.matcher(schemaName).matches()) {
+            throw new IllegalStateException("Refused to insert user: invalid schema name format: " + schemaName);
+        }
+
         String sql = String.format(
             "INSERT INTO \"%s\".users (id, email, password_hash, first_name, last_name, role, status) " +
             "VALUES (?, ?, ?, ?, ?, 'COMPANY_ADMIN', 'INVITED')",
@@ -181,5 +205,12 @@ public class TenantService {
         );
 
         log.info("Default COMPANY_ADMIN created in schema '{}' for email '{}'.", schemaName, request.getAdminEmail());
+    }
+
+    private TenantSummaryResponse toSummary(Tenant t) {
+        return new TenantSummaryResponse(
+                t.getId(), t.getName(), t.getSchemaName(),
+                t.getStatus(), t.getPlan(), t.getCreatedAt()
+        );
     }
 }

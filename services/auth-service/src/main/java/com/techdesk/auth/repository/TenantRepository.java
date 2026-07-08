@@ -10,4 +10,7 @@ import java.util.UUID;
 public interface TenantRepository extends JpaRepository<Tenant, UUID> {
 
     Optional<Tenant> findByName(String name);
+
+    // Used by TenantInterceptor — gateway sends schema slug (e.g. tenant_acme_corp), not display name
+    Optional<Tenant> findBySchemaName(String schemaName);
 }

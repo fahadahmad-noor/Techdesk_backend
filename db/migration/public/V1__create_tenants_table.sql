@@ -1,4 +1,3 @@
--- Create tenants table
 CREATE TABLE tenants (
     id UUID PRIMARY KEY,
     name VARCHAR(100) UNIQUE NOT NULL,

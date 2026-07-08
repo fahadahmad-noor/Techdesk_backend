@@ -1,4 +1,3 @@
--- Create asset assignment history table
 CREATE TABLE asset_assignment_history (
     id UUID PRIMARY KEY,
     asset_id UUID REFERENCES assets(id) ON DELETE CASCADE,

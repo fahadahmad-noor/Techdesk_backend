@@ -10,6 +10,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.lang.NonNull;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+import java.util.Optional;
+
 // Reads X-Tenant-ID header, resolves the schema name, and stores it in TenantContextHolder for the request
 public class TenantInterceptor implements HandlerInterceptor {
 
@@ -30,13 +32,20 @@ public class TenantInterceptor implements HandlerInterceptor {
         String tenantIdentifier = request.getHeader(TENANT_HEADER);
 
         if (tenantIdentifier != null && !tenantIdentifier.isBlank()) {
-            Tenant tenant = tenantRepository.findByName(tenantIdentifier)
-                    .orElseThrow(() -> new TenantNotFoundException(
-                            "Tenant not found: " + tenantIdentifier));
+            // Try direct schema name match first (e.g. "tenant_acme_corp" from JWT)
+            Optional<Tenant> tenantOpt = tenantRepository.findBySchemaName(tenantIdentifier);
+
+            // Fall back: convert subdomain slug "company-a" → "tenant_company_a"
+            if (tenantOpt.isEmpty()) {
+                String derived = "tenant_" + tenantIdentifier.toLowerCase().replace("-", "_");
+                tenantOpt = tenantRepository.findBySchemaName(derived);
+            }
+
+            Tenant tenant = tenantOpt.orElseThrow(() ->
+                    new TenantNotFoundException("Tenant not found for identifier: " + tenantIdentifier));
 
             if (!"ACTIVE".equals(tenant.getStatus())) {
-                throw new TenantNotFoundException(
-                        "Tenant is not active: " + tenantIdentifier);
+                throw new TenantNotFoundException("Tenant is not active: " + tenantIdentifier);
             }
 
             TenantContextHolder.setCurrentSchema(tenant.getSchemaName());

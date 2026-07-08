@@ -4,11 +4,13 @@ import com.techdesk.auth.dto.request.*;
 import com.techdesk.auth.dto.response.MessageResponse;
 import com.techdesk.auth.dto.response.TokenResponse;
 import com.techdesk.auth.entity.PasswordResetToken;
+import com.techdesk.auth.entity.SuperAdmin;
 import com.techdesk.auth.entity.User;
 import com.techdesk.auth.exception.InvalidTokenException;
 import com.techdesk.auth.exception.UserNotFoundException;
 import com.techdesk.auth.multitenancy.TenantContextHolder;
 import com.techdesk.auth.repository.PasswordResetTokenRepository;
+import com.techdesk.auth.repository.SuperAdminRepository;
 import com.techdesk.auth.repository.UserRepository;
 import com.techdesk.auth.util.JwtUtil;
 import com.techdesk.auth.util.RolePermissionMapper;
@@ -30,6 +32,7 @@ public class AuthService {
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final UserRepository userRepository;
+    private final SuperAdminRepository superAdminRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final TokenService tokenService;
     private final EmailService emailService;
@@ -38,6 +41,7 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
 
     public AuthService(UserRepository userRepository,
+                       SuperAdminRepository superAdminRepository,
                        PasswordResetTokenRepository passwordResetTokenRepository,
                        TokenService tokenService,
                        EmailService emailService,
@@ -45,6 +49,7 @@ public class AuthService {
                        PasswordEncoder passwordEncoder,
                        AuthenticationManager authenticationManager) {
         this.userRepository = userRepository;
+        this.superAdminRepository = superAdminRepository;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.tokenService = tokenService;
         this.emailService = emailService;
@@ -53,15 +58,36 @@ public class AuthService {
         this.authenticationManager = authenticationManager;
     }
 
-    // Verifies credentials via Spring Security then returns a JWT access + refresh token pair
+    // Verifies credentials via Spring Security then returns a JWT access + refresh token pair.
+    // Super Admins live in public.super_admins — checked first before falling back to the tenant users table.
     public TokenResponse login(LoginRequest request) {
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        request.getEmail(), request.getPassword()));
+        // Normalize email before any lookup — prevents case-sensitivity mismatch
+        String email = request.getEmail().toLowerCase().trim();
 
-        User user = userRepository.findByEmail(request.getEmail())
+        authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(email, request.getPassword()));
+
+        // Check public.super_admins first — Super Admin has no row in any tenant users table
+        SuperAdmin superAdmin = superAdminRepository.findByEmail(email).orElse(null);
+        if (superAdmin != null) {
+            String role        = superAdmin.getRole();
+            List<String> perms = RolePermissionMapper.getPermissions(role);
+            String tenantId    = "public";
+
+            String accessToken  = jwtUtil.generateAccessToken(superAdmin.getId(), tenantId, role, perms);
+            String jti          = UUID.randomUUID().toString();
+            String refreshToken = jwtUtil.generateRefreshToken(superAdmin.getId(), tenantId, role, jti);
+
+            tokenService.saveRefreshToken(superAdmin.getId(), tenantId, role, jti);
+
+            log.info("Super Admin {} logged in successfully", superAdmin.getEmail());
+            return new TokenResponse(accessToken, refreshToken);
+        }
+
+        // Regular tenant user — schema already set in TenantContextHolder by the request interceptor
+        User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UserNotFoundException(
-                        "User not found: " + request.getEmail()));
+                        "User not found: " + email));
 
         String tenantId    = TenantContextHolder.getCurrentSchema();
         String role        = user.getRole();
@@ -90,27 +116,48 @@ public class AuthService {
         return new MessageResponse("Logged out successfully", true);
     }
 
-    // Sends a password reset link — always returns the same message to prevent email enumeration
+    // Sends a password reset link — always returns the same message to prevent email enumeration.
+    // Normalizes email to lowercase before lookup to avoid case-mismatch misses.
     public MessageResponse forgotPassword(ForgotPasswordRequest request) {
-        userRepository.findByEmail(request.getEmail()).ifPresent(user -> {
+        String email = request.getEmail().toLowerCase().trim();
+
+        // Check super_admins first
+        SuperAdmin superAdmin = superAdminRepository.findByEmail(email).orElse(null);
+        if (superAdmin != null) {
             String resetToken = UUID.randomUUID().toString();
 
             PasswordResetToken resetRecord = new PasswordResetToken();
             resetRecord.setToken(resetToken);
-            resetRecord.setUserId(user.getId().toString());
-            resetRecord.setEmail(user.getEmail());
+            resetRecord.setUserId(superAdmin.getId().toString());
+            resetRecord.setEmail(superAdmin.getEmail());
             resetRecord.setUsed(false);
             passwordResetTokenRepository.save(resetRecord);
 
-            emailService.sendPasswordResetEmail(user.getEmail(), resetToken);
-            log.info("Password reset token generated for {}", user.getEmail());
-        });
+            emailService.sendPasswordResetEmail(superAdmin.getEmail(), resetToken);
+            log.info("Password reset token generated for super admin {}", superAdmin.getEmail());
+        } else {
+            // Regular tenant user fallback
+            userRepository.findByEmail(email).ifPresent(user -> {
+                String resetToken = UUID.randomUUID().toString();
+
+                PasswordResetToken resetRecord = new PasswordResetToken();
+                resetRecord.setToken(resetToken);
+                resetRecord.setUserId(user.getId().toString());
+                resetRecord.setEmail(user.getEmail());
+                resetRecord.setUsed(false);
+                passwordResetTokenRepository.save(resetRecord);
+
+                emailService.sendPasswordResetEmail(user.getEmail(), resetToken);
+                log.info("Password reset token generated for {}", user.getEmail());
+            });
+        }
 
         return new MessageResponse(
                 "If that email is registered, a reset link has been sent.", true);
     }
 
-    // Validates the reset token, updates the password, and forces re-login on all devices
+    // Validates the reset token, updates the password, and forces re-login on all devices.
+    // Handles both Super Admin (public.super_admins) and tenant user (tenant schema users) accounts.
     @Transactional
     public MessageResponse resetPassword(ResetPasswordRequest request) {
         PasswordResetToken resetRecord = passwordResetTokenRepository
@@ -122,7 +169,27 @@ public class AuthService {
             throw new InvalidTokenException("Reset token has already been used");
         }
 
-        User user = userRepository.findById(UUID.fromString(resetRecord.getUserId()))
+        UUID userId = UUID.fromString(resetRecord.getUserId());
+
+        // Check if this reset token belongs to a Super Admin
+        SuperAdmin superAdmin = superAdminRepository.findById(userId).orElse(null);
+        if (superAdmin != null) {
+            superAdmin.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+            superAdminRepository.save(superAdmin);
+
+            resetRecord.setUsed(true);
+            passwordResetTokenRepository.save(resetRecord);
+
+            tokenService.invalidateAllForUser(superAdmin.getId());
+            tokenService.logSecurityEvent(superAdmin.getId(), "public",
+                    "PASSWORD_RESET", "USER", superAdmin.getId().toString());
+
+            log.info("Password reset successful for super admin userId={}", superAdmin.getId());
+            return new MessageResponse("Password reset successful. Please log in again.", true);
+        }
+
+        // Regular tenant user path
+        User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("User no longer exists"));
 
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
@@ -133,6 +200,8 @@ public class AuthService {
 
         // Revoke all sessions so the user has to log in with the new password
         tokenService.invalidateAllForUser(user.getId());
+        tokenService.logSecurityEvent(user.getId(), TenantContextHolder.getCurrentSchema(),
+                "PASSWORD_RESET", "USER", user.getId().toString());
 
         log.info("Password reset successful for userId={}", user.getId());
         return new MessageResponse("Password reset successful. Please log in again.", true);

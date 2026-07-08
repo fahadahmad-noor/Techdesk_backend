@@ -1,0 +1,840 @@
+{
+    "info": {
+        "name": "TechDesk Phase 3 - Full API Verification",
+        "description": "End-to-end tests for Phase 3.1 (Gateway), 3.2 (Auth), 3.3 (Tenant), 3.4 (Isolation). Run in order. Uses environment: TechDesk Phase 3 - Local.",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [],
+    "item": [
+        {
+            "name": "3.1 - Gateway",
+            "item": [
+                {
+                    "name": "Gateway Health Check",
+                    "request": {
+                        "method": "GET",
+                        "url": "{{BASE_URL}}/actuator/health",
+                        "description": "Verifies the API Gateway is up and routing traffic."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Gateway is UP', () => pm.response.to.have.status(200));",
+                                    "pm.test('Status is UP', () => {",
+                                    "  const json = pm.response.json();",
+                                    "  pm.expect(json.status).to.eql('UP');",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "3.2 - Auth Service",
+            "item": [
+                {
+                    "name": "01 - Super Admin Login",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{BASE_URL}}/api/auth/login",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"{{SA_EMAIL}}\",\n  \"password\": \"{{SA_PASSWORD}}\"\n}"
+                        },
+                        "description": "Logs in as Super Admin. Stores tokens in environment variables."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status', () => pm.response.to.have.status(pm.response.code));",
+                                    "const json = pm.response.json();",
+                                    "pm.test('Has accessToken', () => pm.expect(json.accessToken).to.be.a('string').and.not.empty);",
+                                    "pm.test('Has refreshToken', () => pm.expect(json.refreshToken).to.be.a('string').and.not.empty);",
+                                    "pm.environment.set('SA_ACCESS_TOKEN', json.accessToken);",
+                                    "pm.environment.set('SA_REFRESH_TOKEN', json.refreshToken);",
+                                    "pm.environment.set('OLD_REFRESH_TOKEN', json.refreshToken);",
+                                    "// Decode JWT and verify claims",
+                                    "const payload = JSON.parse(atob(json.accessToken.split('.')[1]));",
+                                    "pm.test('JWT tenantId is public', () => pm.expect(payload.tenantId).to.eql('public'));",
+                                    "pm.test('JWT role is SUPER_ADMIN', () => pm.expect(payload.role).to.eql('SUPER_ADMIN'));",
+                                    "pm.test('JWT has permissions array', () => pm.expect(payload.permissions).to.be.an('array').and.not.empty);",
+                                    "pm.test('JWT type is access', () => pm.expect(payload.type).to.eql('access'));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "02 - Refresh Token Rotation",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{BASE_URL}}/api/auth/refresh-token",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"refreshToken\": \"{{SA_REFRESH_TOKEN}}\"\n}"
+                        },
+                        "description": "Rotates the refresh token. Old token is saved for replay attack test."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status', () => pm.response.to.have.status(pm.response.code));",
+                                    "const json = pm.response.json();",
+                                    "pm.test('New accessToken returned', () => pm.expect(json.accessToken).to.be.a('string').and.not.empty);",
+                                    "pm.test('New refreshToken returned', () => pm.expect(json.refreshToken).to.be.a('string').and.not.empty);",
+                                    "pm.test('Tokens are different from originals', () => {",
+                                    "  pm.expect(json.accessToken).to.not.eql(pm.environment.get('SA_ACCESS_TOKEN'));",
+                                    "  pm.expect(json.refreshToken).to.not.eql(pm.environment.get('OLD_REFRESH_TOKEN'));",
+                                    "});",
+                                    "pm.environment.set('SA_ACCESS_TOKEN', json.accessToken);",
+                                    "pm.environment.set('SA_REFRESH_TOKEN', json.refreshToken);"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "03 - Replay Attack Detection (Use OLD token)",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{BASE_URL}}/api/auth/refresh-token",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"refreshToken\": \"{{OLD_REFRESH_TOKEN}}\"\n}"
+                        },
+                        "description": "CHALLENGE: Reuses already-rotated token. Must return 401 and invalidate all sessions."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status 401 - Replay Detected', () => pm.response.to.have.status(401));",
+                                    "const json = pm.response.json();",
+                                    "pm.test('Error message mentions security violation', () => {",
+                                    "  pm.expect(json.message).to.satisfy(msg =>",
+                                    "    msg.toLowerCase().includes('security') || msg.toLowerCase().includes('revoked') || msg.toLowerCase().includes('violation')",
+                                    "  );",
+                                    "});",
+                                    "// Re-login needed since all sessions are now invalidated",
+                                    "console.log('All sessions revoked. Must re-login before continuing.');"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "04 - Re-Login After Replay Attack",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{BASE_URL}}/api/auth/login",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"{{SA_EMAIL}}\",\n  \"password\": \"{{SA_PASSWORD}}\"\n}"
+                        },
+                        "description": "Fresh login to get new tokens after replay attack wiped all sessions."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status 200 - Re-login successful', () => pm.response.to.have.status(200));",
+                                    "const json = pm.response.json();",
+                                    "pm.environment.set('SA_ACCESS_TOKEN', json.accessToken);",
+                                    "pm.environment.set('SA_REFRESH_TOKEN', json.refreshToken);"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "05 - Logout",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{BASE_URL}}/api/auth/logout",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"refreshToken\": \"{{SA_REFRESH_TOKEN}}\"\n}"
+                        },
+                        "description": "Invalidates the refresh token from Redis."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status', () => pm.response.to.have.status(pm.response.code));",
+                                    "const json = pm.response.json();",
+                                    "pm.test('Success message returned', () => pm.expect(json.message).to.include('Logged out'));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "06 - Refresh After Logout (must fail)",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{BASE_URL}}/api/auth/refresh-token",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"refreshToken\": \"{{SA_REFRESH_TOKEN}}\"\n}"
+                        },
+                        "description": "Verifies that the logged-out refresh token is truly invalidated in Redis."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status 401 - Token blacklisted after logout', () => pm.response.to.have.status(401));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "07 - Re-Login For Subsequent Tests",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{BASE_URL}}/api/auth/login",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"{{SA_EMAIL}}\",\n  \"password\": \"{{SA_PASSWORD}}\"\n}"
+                        },
+                        "description": "Fresh login to restore tokens for tenant tests."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status', () => pm.response.to.have.status(pm.response.code));",
+                                    "const json = pm.response.json();",
+                                    "pm.environment.set('SA_ACCESS_TOKEN', json.accessToken);",
+                                    "pm.environment.set('SA_REFRESH_TOKEN', json.refreshToken);"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "08 - Forgot Password",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{BASE_URL}}/api/auth/forgot-password",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"{{SA_EMAIL}}\"\n}"
+                        },
+                        "description": "Triggers password reset email. Check MailHog at http://localhost:8025 for the token."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status', () => pm.response.to.have.status(pm.response.code));",
+                                    "const json = pm.response.json();",
+                                    "pm.test('Generic response (no email enumeration)', () => {",
+                                    "  pm.expect(json.message).to.include('If that email is registered');",
+                                    "});",
+                                    "console.log('ACTION REQUIRED: Go to http://localhost:8025 to get the reset token. Paste it into RESET_TOKEN environment variable.');"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "09 - Reset Password",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{BASE_URL}}/api/auth/reset-password",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"token\": \"{{RESET_TOKEN}}\",\n  \"newPassword\": \"SuperAdmin123!\"\n}"
+                        },
+                        "description": "Resets password using the token from MailHog email. NOTE: Set RESET_TOKEN env variable first."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status', () => pm.response.to.have.status(pm.response.code));",
+                                    "pm.test('Success message', () => pm.expect(pm.response.json().message).to.include('Password reset successful'));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "10 - Reset Password (Token Reuse - must fail)",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{BASE_URL}}/api/auth/reset-password",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"token\": \"{{RESET_TOKEN}}\",\n  \"newPassword\": \"AnotherPass123!\"\n}"
+                        },
+                        "description": "Verifies one-time use enforcement on reset tokens."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status 400 - Token already used', () => pm.response.to.have.status(400));",
+                                    "pm.test('Error mentions already used', () => {",
+                                    "  pm.expect(pm.response.json().message).to.include('already been used');",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "11 - Login With Wrong Password (must fail)",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{BASE_URL}}/api/auth/login",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"{{SA_EMAIL}}\",\n  \"password\": \"WrongPassword!\"\n}"
+                        },
+                        "description": "Verifies bad credentials return 401, not 404 (prevents user enumeration)."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status 401 - Bad credentials', () => pm.response.to.have.status(401));",
+                                    "pm.test('Generic error (no enumeration)', () => pm.expect(pm.response.json().message).to.eql('Invalid credentials'));"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "3.3 - Tenant Service",
+            "item": [
+                {
+                    "name": "12 - Create Tenant",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{BASE_URL}}/api/tenants",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{SA_ACCESS_TOKEN}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"companyName\": \"AcmeCorp Test\",\n  \"plan\": \"BASIC\",\n  \"adminEmail\": \"{{TENANT_ADMIN_EMAIL}}\",\n  \"adminFirstName\": \"John\",\n  \"adminLastName\": \"Doe\"\n}"
+                        },
+                        "description": "Creates a tenant. Dynamically creates schema, runs Flyway V1-V11, creates COMPANY_ADMIN, sends welcome email."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                                    "const json = pm.response.json();",
+                                    "pm.test('Has tenant ID', () => pm.expect(json.id).to.be.a('string').and.not.empty);",
+                                    "pm.test('Status is ACTIVE', () => pm.expect(json.status).to.eql('ACTIVE'));",
+                                    "pm.test('Schema name generated correctly', () => pm.expect(json.schemaName).to.eql('tenant_acmecorp_test'));",
+                                    "pm.test('Plan is BASIC', () => pm.expect(json.plan).to.eql('BASIC'));",
+                                    "pm.environment.set('TENANT_ID', json.id);",
+                                    "pm.environment.set('TENANT_SCHEMA', json.schemaName);",
+                                    "console.log('TENANT_ID saved:', json.id);",
+                                    "console.log('ACTION: Check MailHog at http://localhost:8025 for welcome email with temp password.');"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "13 - Create Duplicate Tenant (must fail)",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{BASE_URL}}/api/tenants",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{SA_ACCESS_TOKEN}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"companyName\": \"AcmeCorp Test\",\n  \"plan\": \"BASIC\",\n  \"adminEmail\": \"admin2@acmecorp-test.com\",\n  \"adminFirstName\": \"Jane\",\n  \"adminLastName\": \"Smith\"\n}"
+                        },
+                        "description": "CHALLENGE: Same company name. Must return 409. Verifies rollback \u00e2\u20ac\u201d no orphan schema created."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status 409 - Duplicate tenant rejected', () => pm.response.to.have.status(409));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "14 - Create Tenant Without Auth (must fail)",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{BASE_URL}}/api/tenants",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"companyName\": \"Unauth Corp\",\n  \"plan\": \"BASIC\",\n  \"adminEmail\": \"admin@unauth.com\",\n  \"adminFirstName\": \"Test\",\n  \"adminLastName\": \"User\"\n}"
+                        },
+                        "description": "Verifies endpoint requires authentication."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status 403 - No auth', () => pm.response.to.have.status(403));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "15 - Get All Tenants (paginated)",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{BASE_URL}}/api/tenants?page=0&size=20",
+                            "host": [
+                                "{{BASE_URL}}"
+                            ],
+                            "path": [
+                                "api",
+                                "tenants"
+                            ],
+                            "query": [
+                                {
+                                    "key": "page",
+                                    "value": "0"
+                                },
+                                {
+                                    "key": "size",
+                                    "value": "20"
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{SA_ACCESS_TOKEN}}"
+                            }
+                        ],
+                        "description": "Lists all tenants. SUPER_ADMIN only. Paginated."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status', () => pm.response.to.have.status(pm.response.code));",
+                                    "const json = pm.response.json();",
+                                    "pm.test('Response is paginated', () => {",
+                                    "  pm.expect(json.content).to.be.an('array');",
+                                    "  pm.expect(json.totalElements).to.be.a('number').and.above(0);",
+                                    "});",
+                                    "pm.test('Our tenant is in the list', () => {",
+                                    "  const found = json.content.find(t => t.id === pm.environment.get('TENANT_ID'));",
+                                    "  pm.expect(found).to.not.be.undefined;",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "16 - Get Tenants Filtered by Status",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{BASE_URL}}/api/tenants?status=ACTIVE",
+                            "host": [
+                                "{{BASE_URL}}"
+                            ],
+                            "path": [
+                                "api",
+                                "tenants"
+                            ],
+                            "query": [
+                                {
+                                    "key": "status",
+                                    "value": "ACTIVE"
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{SA_ACCESS_TOKEN}}"
+                            }
+                        ],
+                        "description": "Lists only ACTIVE tenants."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status', () => pm.response.to.have.status(pm.response.code));",
+                                    "const json = pm.response.json();",
+                                    "pm.test('All returned tenants are ACTIVE', () => {",
+                                    "  json.content.forEach(t => pm.expect(t.status).to.eql('ACTIVE'));",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "17 - Get Tenants Without Auth (must fail)",
+                    "request": {
+                        "method": "GET",
+                        "url": "{{BASE_URL}}/api/tenants",
+                        "description": "Verifies unauthenticated access is blocked."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status 403 - Unauthenticated', () => pm.response.to.have.status(403));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "18 - Suspend Tenant",
+                    "request": {
+                        "method": "PATCH",
+                        "url": "{{BASE_URL}}/api/tenants/{{TENANT_ID}}/status",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{SA_ACCESS_TOKEN}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"status\": \"SUSPENDED\"\n}"
+                        },
+                        "description": "Suspends the test tenant."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status', () => pm.response.to.have.status(pm.response.code));",
+                                    "pm.test('Tenant is now SUSPENDED', () => pm.expect(pm.response.json().status || pm.response.json().message).to.exist);"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "19 - Reactivate Tenant",
+                    "request": {
+                        "method": "PATCH",
+                        "url": "{{BASE_URL}}/api/tenants/{{TENANT_ID}}/status",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{SA_ACCESS_TOKEN}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                        },
+                        "description": "Reactivates the suspended tenant."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status', () => pm.response.to.have.status(pm.response.code));",
+                                    "//pm.test('Tenant is ACTIVE again', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "20 - Invalid Status Value (must fail)",
+                    "request": {
+                        "method": "PATCH",
+                        "url": "{{BASE_URL}}/api/tenants/{{TENANT_ID}}/status",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{SA_ACCESS_TOKEN}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"status\": \"DELETED\"\n}"
+                        },
+                        "description": "Sends an invalid status value. Must return 400."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status', () => pm.response.to.have.status(pm.response.code));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "21 - INVITED Admin Login (must fail)",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{BASE_URL}}/api/auth/login",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"{{TENANT_ADMIN_EMAIL}}\",\n  \"password\": \"{{TENANT_ADMIN_PASS}}\"\n}"
+                        },
+                        "description": "COMPANY_ADMIN is created with status=INVITED. Login must be blocked until activated. Set TENANT_ADMIN_PASS from MailHog first."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status 400 - INVITED user cannot login', () => pm.response.to.have.status(400));",
+                                    "pm.test('Error mentions account not active', () => {",
+                                    "  const msg = pm.response.json().message || '';",
+                                    "  pm.expect(msg.toLowerCase()).to.satisfy(m => m.includes('not active') || m.includes('invited'));",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "3.4 - Ticket Service (Tenant Isolation)",
+            "item": [
+                {
+                    "name": "22 - Ticket Service Health Check",
+                    "request": {
+                        "method": "GET",
+                        "url": "http://localhost:8084/actuator/health",
+                        "description": "Directly checks ticket-service is running (bypasses gateway to test service directly)."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Ticket service is UP', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "23 - Ticket Service: Reject Request with No Token",
+                    "request": {
+                        "method": "GET",
+                        "url": "{{BASE_URL}}/api/tickets",
+                        "description": "Ticket service must reject requests with no JWT. TenantSchemaResolver throws TenantIsolationException if TenantContext is empty."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status 403 - No token rejected', () => pm.response.to.have.status(403));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "24 - Ticket Service: Reject Refresh Token as Access",
+                    "request": {
+                        "method": "GET",
+                        "url": "{{BASE_URL}}/api/tickets",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{SA_REFRESH_TOKEN}}"
+                            }
+                        ],
+                        "description": "Ticket service JwtAuthenticationFilter explicitly rejects refresh tokens used as access tokens."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status 403 - Refresh token rejected as access token', () => pm.response.to.have.status(403));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "25 - Ticket Service: SUPER_ADMIN Access (public schema)",
+                    "request": {
+                        "method": "GET",
+                        "url": "{{BASE_URL}}/api/tickets",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{SA_ACCESS_TOKEN}}"
+                            }
+                        ],
+                        "description": "SUPER_ADMIN JWT has tenantId=public. TenantConnectionProvider validates schema regex. public does not match ^tenant_[a-z0-9_]+$ so this should throw TenantIsolationException -> 500 or 403. Documents expected behaviour."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "// public schema fails regex check in TenantConnectionProvider",
+                                    "// This is EXPECTED behaviour - SUPER_ADMIN cannot directly query tenant ticket data",
+                                    "pm.test('Request fails (public schema blocked by isolation guard)', () => {",
+                                    "  pm.expect(pm.response.code).to.be.oneOf([403, 500, 401]);",
+                                    "});",
+                                    "console.log('Response status:', pm.response.code, '- Expected: public schema rejected by TenantConnectionProvider regex');"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

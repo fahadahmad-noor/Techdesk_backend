@@ -1,4 +1,3 @@
--- Create ticket comments table
 CREATE TABLE ticket_comments (
     id UUID PRIMARY KEY,
     ticket_id UUID REFERENCES tickets(id) ON DELETE CASCADE,

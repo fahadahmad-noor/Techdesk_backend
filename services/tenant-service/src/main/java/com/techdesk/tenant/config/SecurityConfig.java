@@ -10,9 +10,12 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+
 // Locks down the entire service — only SUPER_ADMIN can access tenant endpoints, stateless JWT only
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -33,6 +36,7 @@ public class SecurityConfig {
                 // All tenant management endpoints require SUPER_ADMIN
                 .requestMatchers(HttpMethod.POST,  "/api/tenants").hasRole("SUPER_ADMIN")
                 .requestMatchers(HttpMethod.GET,   "/api/tenants").hasRole("SUPER_ADMIN")
+                .requestMatchers(HttpMethod.GET,   "/api/tenants/**").hasRole("SUPER_ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/api/tenants/**").hasRole("SUPER_ADMIN")
                 .anyRequest().authenticated()
             )

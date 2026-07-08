@@ -1,4 +1,3 @@
--- Create public audit logs table (immutable event log)
 CREATE TABLE audit_logs (
     id UUID PRIMARY KEY,
     tenant_id VARCHAR(50),
@@ -9,7 +8,7 @@ CREATE TABLE audit_logs (
     entity_id UUID,
     old_value JSONB,
     new_value JSONB,
-    signature VARCHAR(64), -- HMAC signature for tampering check
+    signature VARCHAR(64), 
     ip_address VARCHAR(45),
     user_agent TEXT,
     timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
