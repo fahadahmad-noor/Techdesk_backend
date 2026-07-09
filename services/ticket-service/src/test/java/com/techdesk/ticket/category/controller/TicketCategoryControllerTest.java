@@ -44,7 +44,7 @@ class TicketCategoryControllerTest {
         return new CategoryResponse(catId, "Hardware", "HW issues", LocalDateTime.now());
     }
 
-    // --- Scenario 1: POST /api/ticket-categories valid → 201 ---
+    // Scenario 1: POST /api/ticket-categories valid 201
     @Test
     void createCategory_valid_201() throws Exception {
         when(categoryService.createCategory(any())).thenReturn(sampleCategory());
@@ -56,7 +56,7 @@ class TicketCategoryControllerTest {
                 .andExpect(jsonPath("$.name").value("Hardware"));
     }
 
-    // --- Scenario 2: POST blank name → 400 ---
+    // Scenario 2: POST blank name 400
     @Test
     void createCategory_blankName_400() throws Exception {
         mockMvc.perform(post("/api/ticket-categories")
@@ -65,7 +65,7 @@ class TicketCategoryControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
-    // --- Scenario 3: POST duplicate name → 409 ---
+    // Scenario 3: POST duplicate name 409
     @Test
     void createCategory_duplicate_409() throws Exception {
         when(categoryService.createCategory(any()))
@@ -77,7 +77,7 @@ class TicketCategoryControllerTest {
                 .andExpect(status().isConflict());
     }
 
-    // --- Scenario 4: GET /api/ticket-categories → 200 paginated ---
+    // Scenario 4: GET /api/ticket-categories 200 paginated
     @Test
     void listCategories_200() throws Exception {
         when(categoryService.listCategories(any()))
@@ -88,7 +88,7 @@ class TicketCategoryControllerTest {
                 .andExpect(jsonPath("$.content[0].name").value("Hardware"));
     }
 
-    // --- Scenario 5: GET /api/ticket-categories/{id} found → 200 ---
+    // Scenario 5: GET /api/ticket-categories/{id} found 200
     @Test
     void getCategory_found_200() throws Exception {
         when(categoryService.getCategoryById(catId)).thenReturn(sampleCategory());
@@ -98,7 +98,7 @@ class TicketCategoryControllerTest {
                 .andExpect(jsonPath("$.id").value(catId.toString()));
     }
 
-    // --- Scenario 6: GET /api/ticket-categories/{id} missing → 404 ---
+    // Scenario 6: GET /api/ticket-categories/{id} missing 404
     @Test
     void getCategory_notFound_404() throws Exception {
         when(categoryService.getCategoryById(catId))
@@ -108,7 +108,7 @@ class TicketCategoryControllerTest {
                 .andExpect(status().isNotFound());
     }
 
-    // --- Scenario 7: POST /{id}/priority-rules valid → 201 ---
+    // Scenario 7: POST /{id}/priority-rules valid 201
     @Test
     void addRule_valid_201() throws Exception {
         var ruleResp = new PriorityRuleResponse(UUID.randomUUID(), catId,
@@ -123,7 +123,7 @@ class TicketCategoryControllerTest {
                 .andExpect(jsonPath("$.resultPriority").value("CRITICAL"));
     }
 
-    // --- Scenario 8: POST /{id}/priority-rules invalid resultPriority → 400 ---
+    // Scenario 8: POST /{id}/priority-rules invalid resultPriority 400
     @Test
     @DisplayName("POST /{id}/priority-rules invalid resultPriority → 400")
     void addRule_invalidPriority_400() throws Exception {
@@ -133,7 +133,7 @@ class TicketCategoryControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
-    // --- Scenario 9: POST /api/tickets/priority-preview valid → 200 ---
+    // Scenario 9: POST /api/tickets/priority-preview valid 200
     @Test
     void priorityPreview_valid_200() throws Exception {
         var preview = new PriorityPreviewResponse(
@@ -154,7 +154,7 @@ class TicketCategoryControllerTest {
                 .andExpect(jsonPath("$.conflictDetected").value(false));
     }
 
-    // --- Scenario 10: POST /api/tickets/priority-preview missing categoryId → 400 ---
+    // Scenario 10: POST /api/tickets/priority-preview missing categoryId 400
     @Test
     void priorityPreview_missingCategoryId_400() throws Exception {
         mockMvc.perform(post("/api/tickets/priority-preview")

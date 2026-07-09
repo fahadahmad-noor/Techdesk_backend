@@ -33,9 +33,9 @@ public class TicketCategoryController {
         this.priorityEngine = priorityEngine;
     }
 
-    // -------------------------------------------------------------------------
+
     // Category CRUD
-    // -------------------------------------------------------------------------
+
 
     @PostMapping("/ticket-categories")
     @RequiresPermission("CATEGORY_MANAGE")
@@ -55,9 +55,9 @@ public class TicketCategoryController {
         return ResponseEntity.ok(categoryService.getCategoryById(id));
     }
 
-    // -------------------------------------------------------------------------
+
     // Priority rule management
-    // -------------------------------------------------------------------------
+
 
     @PostMapping("/ticket-categories/{id}/priority-rules")
     @RequiresPermission("PRIORITY_RULE_MANAGE")
@@ -83,10 +83,10 @@ public class TicketCategoryController {
         return ResponseEntity.noContent().build();
     }
 
-    // -------------------------------------------------------------------------
+
     // Priority preview — dry-run endpoint
     // Temporarily here; will move to TicketController in Phase 4.3
-    // -------------------------------------------------------------------------
+
 
     @PostMapping("/tickets/priority-preview")
     public ResponseEntity<PriorityPreviewResponse> priorityPreview(
