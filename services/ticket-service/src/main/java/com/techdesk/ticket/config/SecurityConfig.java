@@ -1,6 +1,6 @@
 package com.techdesk.ticket.config;
 
-import com.techdesk.ticket.security.JwtAuthenticationFilter;
+import com.techdesk.common.security.JwtAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
