@@ -1,5 +1,7 @@
 package com.techdesk.ticket.ticket.service;
 
+import com.techdesk.ticket.assignment.service.AssignmentOutcome;
+import com.techdesk.ticket.assignment.service.AutoAssignmentEngine;
 import com.techdesk.ticket.category.entity.TicketCategory;
 import com.techdesk.ticket.category.repository.TicketCategoryRepository;
 import com.techdesk.ticket.category.service.PriorityEngine;
@@ -47,6 +49,7 @@ class TicketServiceTest {
     @Mock TicketAssignmentLogRepository logRepository;
     @Mock TicketCategoryRepository categoryRepository;
     @Mock PriorityEngine priorityEngine;
+    @Mock AutoAssignmentEngine autoAssignmentEngine;
     @Mock ApplicationEventPublisher eventPublisher;
 
     // TicketService uses constructor injection
@@ -85,6 +88,7 @@ class TicketServiceTest {
     void createTicket_callsEngine_usesPriority() {
         when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(mockCategory()));
         when(priorityEngine.evaluate(any(), any(), any())).thenReturn(highPreview());
+        when(autoAssignmentEngine.assign(any(), any(), any())).thenReturn(new AssignmentOutcome(null, "{}"));
         when(ticketRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(logRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -101,6 +105,7 @@ class TicketServiceTest {
     void createTicket_publishesEvent() {
         when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(mockCategory()));
         when(priorityEngine.evaluate(any(), any(), any())).thenReturn(mediumPreview());
+        when(autoAssignmentEngine.assign(any(), any(), any())).thenReturn(new AssignmentOutcome(null, "{}"));
         when(ticketRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(logRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -116,6 +121,7 @@ class TicketServiceTest {
     void createTicket_writesAssignmentLog() {
         when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(mockCategory()));
         when(priorityEngine.evaluate(any(), any(), any())).thenReturn(mediumPreview());
+        when(autoAssignmentEngine.assign(any(), any(), any())).thenReturn(new AssignmentOutcome(null, "{}"));
         when(ticketRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(logRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 

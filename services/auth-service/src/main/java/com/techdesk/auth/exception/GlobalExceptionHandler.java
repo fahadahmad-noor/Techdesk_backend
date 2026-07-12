@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -42,6 +43,19 @@ public class GlobalExceptionHandler extends com.techdesk.common.exception.Global
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ErrorResponse> handleBadCredentials(BadCredentialsException ex) {
+        return error(HttpStatus.UNAUTHORIZED, "Invalid credentials");
+    }
+
+    // DaoAuthenticationProvider wraps any non-AuthenticationException thrown from
+    // UserDetailsService.loadUserByUsername (e.g. our AccountDisabledException) into this —
+    // unwrap so callers still get the correct status instead of a generic 500.
+    @ExceptionHandler(InternalAuthenticationServiceException.class)
+    public ResponseEntity<ErrorResponse> handleInternalAuthServiceException(InternalAuthenticationServiceException ex) {
+        Throwable cause = ex.getCause();
+        if (cause instanceof AccountDisabledException accountDisabled) {
+            return handleAccountDisabled(accountDisabled);
+        }
+        log.error("Wrapped authentication failure", ex);
         return error(HttpStatus.UNAUTHORIZED, "Invalid credentials");
     }
 }

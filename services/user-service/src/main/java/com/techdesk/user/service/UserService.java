@@ -1,15 +1,19 @@
 package com.techdesk.user.service;
 
+import com.techdesk.user.dto.request.AcceptInviteRequest;
 import com.techdesk.user.dto.request.CreateUserRequest;
 import com.techdesk.user.dto.request.InviteUserRequest;
 import com.techdesk.user.dto.request.UpdateUserRequest;
 import com.techdesk.user.dto.response.UserResponse;
+import com.techdesk.user.entity.InviteToken;
 import com.techdesk.user.entity.User;
 import com.techdesk.user.exception.DepartmentNotFoundException;
+import com.techdesk.user.exception.InvalidInviteTokenException;
 import com.techdesk.user.exception.RoleNotFoundException;
 import com.techdesk.user.exception.UserAlreadyExistsException;
 import com.techdesk.user.exception.UserNotFoundException;
 import com.techdesk.user.repository.DepartmentRepository;
+import com.techdesk.user.repository.InviteTokenRepository;
 import com.techdesk.user.repository.RoleRepository;
 import com.techdesk.user.repository.UserRepository;
 import org.slf4j.Logger;
@@ -20,6 +24,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -28,17 +34,30 @@ public class UserService {
 
     private static final Logger log = LoggerFactory.getLogger(UserService.class);
 
+    // Invite links are valid for 7 days before the recipient must be re-invited
+    private static final long INVITE_TOKEN_TTL_DAYS = 7;
+
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final DepartmentRepository departmentRepository;
-    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    private final InviteTokenRepository inviteTokenRepository;
+    private final PermissionEvaluatorImpl permissionEvaluator;
+    private final EmailService emailService;
+    // BCrypt cost factor 12 per project security guidelines (matches auth-service/tenant-service)
+    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder(12);
 
     public UserService(UserRepository userRepository,
                        RoleRepository roleRepository,
-                       DepartmentRepository departmentRepository) {
+                       DepartmentRepository departmentRepository,
+                       InviteTokenRepository inviteTokenRepository,
+                       PermissionEvaluatorImpl permissionEvaluator,
+                       EmailService emailService) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.departmentRepository = departmentRepository;
+        this.inviteTokenRepository = inviteTokenRepository;
+        this.permissionEvaluator = permissionEvaluator;
+        this.emailService = emailService;
     }
 
     public UserResponse createUser(CreateUserRequest req) {
@@ -83,11 +102,11 @@ public class UserService {
                         .orElseThrow(() -> new DepartmentNotFoundException(req.departmentId()))
                 : null;
 
-        // INVITED status — no password yet, auth-service handles set-password via invite token
+        // INVITED status — no password yet, set via POST /api/users/accept-invite
         var user = new User(
                 UUID.randomUUID(),
                 req.email(),
-                "",  // empty — must be set via reset-password flow
+                "",  // empty — must be set via accept-invite flow
                 "",
                 "",
                 "INVITED",
@@ -96,7 +115,45 @@ public class UserService {
         );
 
         var saved = userRepository.save(user);
+
+        UUID token = UUID.randomUUID();
+        inviteTokenRepository.save(new InviteToken(token, saved.getId(),
+                LocalDateTime.now().plusDays(INVITE_TOKEN_TTL_DAYS)));
+        emailService.sendInviteEmail(saved.getEmail(), token);
+
         log.info("Invited user id={} email={}", saved.getId(), saved.getEmail());
+        return UserResponse.from(saved);
+    }
+
+    // Validates the invite token, completes the user's profile, sets their password, and activates them.
+    public UserResponse acceptInvite(AcceptInviteRequest req) {
+        InviteToken inviteToken = inviteTokenRepository.findById(req.token())
+                .orElseThrow(() -> new InvalidInviteTokenException("Invite token not found"));
+
+        if (inviteToken.isUsed()) {
+            throw new InvalidInviteTokenException("Invite token has already been used");
+        }
+        if (inviteToken.isExpired()) {
+            throw new InvalidInviteTokenException("Invite token has expired");
+        }
+
+        var user = userRepository.findById(inviteToken.getUserId())
+                .orElseThrow(() -> new UserNotFoundException(inviteToken.getUserId()));
+
+        if (!"INVITED".equals(user.getStatus())) {
+            throw new InvalidInviteTokenException("This account has already been activated");
+        }
+
+        user.setFirstName(req.firstName());
+        user.setLastName(req.lastName());
+        user.setPasswordHash(passwordEncoder.encode(req.password()));
+        user.setStatus("ACTIVE");
+        var saved = userRepository.save(user);
+
+        inviteToken.markUsed();
+        inviteTokenRepository.save(inviteToken);
+
+        log.info("Invite accepted, user activated id={} email={}", saved.getId(), saved.getEmail());
         return UserResponse.from(saved);
     }
 
@@ -104,6 +161,15 @@ public class UserService {
     public UserResponse getUser(UUID id) {
         return UserResponse.from(userRepository.findById(id)
                 .orElseThrow(() -> new UserNotFoundException(id)));
+    }
+
+    // Flattened effective permissions (role grants + per-user overrides) for GET /api/users/{id}/permissions.
+    @Transactional(readOnly = true)
+    public Set<String> getEffectivePermissions(UUID id) {
+        if (!userRepository.existsById(id)) {
+            throw new UserNotFoundException(id);
+        }
+        return permissionEvaluator.getEffectivePermissions(id);
     }
 
     @Transactional(readOnly = true)

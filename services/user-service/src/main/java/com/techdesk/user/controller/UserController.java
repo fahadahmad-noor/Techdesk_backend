@@ -1,6 +1,7 @@
 package com.techdesk.user.controller;
 
 import com.techdesk.common.security.RequiresPermission;
+import com.techdesk.user.dto.request.AcceptInviteRequest;
 import com.techdesk.user.dto.request.CreateUserRequest;
 import com.techdesk.user.dto.request.InviteUserRequest;
 import com.techdesk.user.dto.request.UpdateUserRequest;
@@ -14,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -38,6 +40,13 @@ public class UserController {
         return ResponseEntity.status(HttpStatus.CREATED).body(userService.inviteUser(req));
     }
 
+    // Unauthenticated by design — the invited user has no credentials yet. Tenant is resolved
+    // from X-Tenant-ID (via PublicTenantResolvingInterceptor) rather than a JWT.
+    @PostMapping("/accept-invite")
+    public ResponseEntity<UserResponse> acceptInvite(@Valid @RequestBody AcceptInviteRequest req) {
+        return ResponseEntity.ok(userService.acceptInvite(req));
+    }
+
     @GetMapping
     @RequiresPermission("USER_VIEW")
     public ResponseEntity<Page<UserResponse>> listUsers(
@@ -52,6 +61,13 @@ public class UserController {
     @RequiresPermission("USER_VIEW")
     public ResponseEntity<UserResponse> getUser(@PathVariable UUID id) {
         return ResponseEntity.ok(userService.getUser(id));
+    }
+
+    // Flattened effective permissions — role grants with per-user deny/grant overrides applied.
+    @GetMapping("/{id}/permissions")
+    @RequiresPermission("USER_VIEW")
+    public ResponseEntity<Set<String>> getUserPermissions(@PathVariable UUID id) {
+        return ResponseEntity.ok(userService.getEffectivePermissions(id));
     }
 
     @PatchMapping("/{id}")

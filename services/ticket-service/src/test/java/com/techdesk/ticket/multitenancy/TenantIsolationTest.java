@@ -8,6 +8,7 @@ import com.techdesk.common.multitenancy.TenantContext;
 import com.techdesk.common.multitenancy.TenantIsolationException;
 import com.techdesk.common.multitenancy.TenantIsolationGuard;
 
+import javax.sql.DataSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -17,9 +18,17 @@ import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 // Unit-level tests for TenantContext and TenantIsolationGuard — no Spring context needed
 class TenantIsolationTest {
+
+    // The guard best-effort persists breaches via a fresh JDBC connection; a mock DataSource whose
+    // getConnection() returns null is fine here — persistBreach() catches and logs any failure from
+    // that write without letting it interfere with the isolation exception under test.
+    private static DataSource mockDataSource() {
+        return mock(DataSource.class);
+    }
 
     @AfterEach
     void cleanup() {
@@ -52,7 +61,7 @@ class TenantIsolationTest {
     @DisplayName("IsolationGuard allows SQL when schema reference matches active tenant")
     void guardAllowsMatchingSchema() {
         TenantContext.set(new TenantContext.TenantInfo("tenant_ats", "tenant_ats"));
-        TenantIsolationGuard guard = new TenantIsolationGuard();
+        TenantIsolationGuard guard = new TenantIsolationGuard(mockDataSource());
         String sql = "select * from tenant_ats.tickets where id = ?";
         assertThat(guard.inspect(sql)).isEqualTo(sql);
     }
@@ -61,7 +70,7 @@ class TenantIsolationTest {
     @DisplayName("IsolationGuard blocks SQL when schema reference mismatches active tenant")
     void guardBlocksCrossTenantSQL() {
         TenantContext.set(new TenantContext.TenantInfo("tenant_ats", "tenant_ats"));
-        TenantIsolationGuard guard = new TenantIsolationGuard();
+        TenantIsolationGuard guard = new TenantIsolationGuard(mockDataSource());
         String sql = "select * from tenant_acme.tickets where id = ?";
 
         assertThatThrownBy(() -> guard.inspect(sql))
@@ -74,7 +83,7 @@ class TenantIsolationTest {
     @DisplayName("IsolationGuard passes public schema references — needed for global table joins")
     void guardAllowsPublicSchema() {
         TenantContext.set(new TenantContext.TenantInfo("tenant_ats", "tenant_ats"));
-        TenantIsolationGuard guard = new TenantIsolationGuard();
+        TenantIsolationGuard guard = new TenantIsolationGuard(mockDataSource());
         // public.tenants join is legitimate and must not be blocked
         String sql = "select t.id from public.tenants t where t.schema_name = ?";
         assertThat(guard.inspect(sql)).isEqualTo(sql);

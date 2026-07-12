@@ -41,7 +41,7 @@ class TicketCategoryControllerTest {
     private final UUID catId = UUID.randomUUID();
 
     private CategoryResponse sampleCategory() {
-        return new CategoryResponse(catId, "Hardware", "HW issues", LocalDateTime.now());
+        return new CategoryResponse(catId, "Hardware", "HW issues", null, LocalDateTime.now());
     }
 
     // Scenario 1: POST /api/ticket-categories valid 201

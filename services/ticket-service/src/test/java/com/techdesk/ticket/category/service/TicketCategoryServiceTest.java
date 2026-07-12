@@ -45,7 +45,7 @@ class TicketCategoryServiceTest {
         when(categoryRepository.save(any(TicketCategory.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
 
-        var result = service.createCategory(new CreateCategoryRequest("Hardware", "HW issues"));
+        var result = service.createCategory(new CreateCategoryRequest("Hardware", "HW issues", null));
 
         assertThat(result.name()).isEqualTo("Hardware");
         assertThat(result.description()).isEqualTo("HW issues");
@@ -58,7 +58,7 @@ class TicketCategoryServiceTest {
     void createCategory_duplicate_throws409() {
         when(categoryRepository.existsByName("Hardware")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.createCategory(new CreateCategoryRequest("Hardware", null)))
+        assertThatThrownBy(() -> service.createCategory(new CreateCategoryRequest("Hardware", null, null)))
                 .isInstanceOf(CategoryAlreadyExistsException.class)
                 .hasMessageContaining("Hardware");
 

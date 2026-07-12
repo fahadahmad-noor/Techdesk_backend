@@ -36,4 +36,16 @@ public class UserExceptionHandler extends com.techdesk.common.exception.GlobalEx
         log.warn("Role not found: {}", ex.getMessage());
         return error(HttpStatus.NOT_FOUND, ex.getMessage());
     }
+
+    @ExceptionHandler(TenantNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleTenantNotFound(TenantNotFoundException ex) {
+        log.warn("Tenant resolution failed: {}", ex.getMessage());
+        return error(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidInviteTokenException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidInviteToken(InvalidInviteTokenException ex) {
+        log.warn("Invite token rejected: {}", ex.getMessage());
+        return error(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
 }

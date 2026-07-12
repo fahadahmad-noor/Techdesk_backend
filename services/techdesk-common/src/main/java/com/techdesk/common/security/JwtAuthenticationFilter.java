@@ -11,14 +11,17 @@ import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
 
-// Validates Bearer JWT, hydrates SecurityContext, and sets TenantContext in one pass
-@Component
+// Validates Bearer JWT, hydrates SecurityContext, and sets TenantContext in one pass.
+// Intentionally NOT a @Component: Spring Boot auto-registers any Filter bean as a global
+// servlet filter (causing double execution alongside the manual addFilterBefore wiring) and
+// @WebMvcTest slices always include Filter beans regardless of basePackages scoping, dragging
+// in JwtUtil as an unsatisfied dependency in unrelated controller slice tests. Each consuming
+// service instead declares this as an explicit @Bean in its own SecurityConfig.
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);

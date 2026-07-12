@@ -9,9 +9,10 @@ public record CategoryResponse(
         UUID id,
         String name,
         String description,
+        String requiredSkill,
         LocalDateTime createdAt
 ) {
     public static CategoryResponse from(TicketCategory c) {
-        return new CategoryResponse(c.getId(), c.getName(), c.getDescription(), c.getCreatedAt());
+        return new CategoryResponse(c.getId(), c.getName(), c.getDescription(), c.getRequiredSkill(), c.getCreatedAt());
     }
 }

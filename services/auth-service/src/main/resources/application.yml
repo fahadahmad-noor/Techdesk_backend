@@ -17,7 +17,10 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
-        default_schema: public
+        # No default_schema here: SuperAdmin/Tenant/AuditLog entities each pin schema="public"
+        # explicitly, while User has no schema and must resolve via the search_path that
+        # TenantAwareDataSource sets per connection. A global default_schema would bake
+        # "public." into every query (including User's), breaking per-tenant user lookups.
     open-in-view: false
 
   flyway:

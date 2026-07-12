@@ -9,7 +9,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice
+// Scoped to the category controller package only — an unscoped @RestControllerAdvice would
+// apply globally and its inherited generic Exception handler would compete with (and could
+// win over, depending on bean registration order) TicketExceptionHandler's more specific
+// handlers for exceptions thrown by TicketController.
+@RestControllerAdvice(basePackages = "com.techdesk.ticket.category.controller")
 public class CategoryExceptionHandler extends GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(CategoryExceptionHandler.class);

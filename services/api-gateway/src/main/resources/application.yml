@@ -19,6 +19,14 @@ spring:
           uri: lb://user-service
           predicates:
             - Path=/api/users/**
+        - id: role-permission-service
+          uri: lb://user-service
+          predicates:
+            - Path=/api/roles/**
+        - id: department-service
+          uri: lb://user-service
+          predicates:
+            - Path=/api/departments/**
         - id: ticket-categories
           uri: lb://ticket-service
           predicates:
@@ -55,6 +63,9 @@ spring:
           uri: lb://audit-service
           predicates:
             - Path=/api/audit-logs/**
+
+jwt:
+  secret: ${JWT_SECRET}    # no default — missing env var = startup failure, same as auth-service
 
 eureka:
   client:
