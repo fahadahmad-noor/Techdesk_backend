@@ -106,5 +106,12 @@
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- H2 in-memory database — used exclusively by SchemaIntegrityTest via the test profile.
+             Version is managed by the Spring Boot BOM inherited from techdesk-parent. -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>

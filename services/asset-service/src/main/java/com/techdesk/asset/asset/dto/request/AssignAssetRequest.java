@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.UUID;
 
-/** Request body for PATCH /api/assets/{id}/assign. */
+// Request body for assigning an asset.
 public record AssignAssetRequest(
 
         @NotNull(message = "employeeId is required")

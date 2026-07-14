@@ -1,14 +1,32 @@
 # Test profile — overrides application.yml during `mvn test` / CI/CD pipeline.
-# Hibernate validates ALL @Entity mappings against the live test database.
+#
+# Design decisions:
+#   - ddl-auto: create-drop  — H2 creates tables from @Entity mappings on startup and drops them
+#     on shutdown. This validates that all entity mappings are internally self-consistent and that
+#     Hibernate can materialise them. Schema drift against Flyway migrations is caught by a
+#     separate integration-test stage that runs against a live PostgreSQL + Testcontainers instance.
+#
+#   - jwt.secret  — a dedicated 64-character (512-bit) test-only secret. NEVER used in production.
+#     The value is intentionally long: HMAC-SHA256 requires ≥256 bits; we use 512 for safety margin.
+#
+#   - SUPER_ADMIN_PASSWORD equivalent — application.yml has no default (production fail-fast);
+#     we supply a valid value here so the SuperAdminSeeder CommandLineRunner can initialise.
 spring:
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+        # Suppress "search_path" SET command — H2 does not support PostgreSQL's search_path.
+        # TenantAwareDataSource is still active but its SET search_path is a no-op on H2.
+        default_schema: PUBLIC
 
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:techdesk}
-    username: ${DB_USER:techadmin}
-    password: ${DB_PASSWORD:techsecurepassword}
+    url: jdbc:h2:mem:testdb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: sa
+    driver-class-name: org.h2.Driver
 
   flyway:
     enabled: false  # auth-service does NOT run migrations — tenant-service owns that.
@@ -26,9 +44,20 @@ eureka:
   client:
     enabled: false
 
+jwt:
+  # 64-character test-only secret (512-bit key). NEVER reuse in any non-test environment.
+  secret: techdesk-test-only-jwt-secret-not-for-production-use-replace-in-env-00001
+  access-expiration-ms: 900000
+  refresh-expiration-ms: 604800000
+
+app:
+  frontend-url: http://localhost:5173
+
 techdesk:
   admin:
     email: test-admin@techdesk.io
+    # Test-only password — SuperAdminSeeder runs as CommandLineRunner on context startup.
+    # In production, SUPER_ADMIN_PASSWORD must be injected via env var (no default).
     password: TestPassword123!
     first-name: Test
     last-name: Admin

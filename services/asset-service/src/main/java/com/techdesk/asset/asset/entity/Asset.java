@@ -10,7 +10,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-/** Maps the existing {@code assets} table (V6 migration + V20 soft-delete column). */
+// Entity mapping the assets table.
 @Entity
 @Table(name = "assets")
 public class Asset {
@@ -51,7 +51,7 @@ public class Asset {
 
     protected Asset() {}
 
-    /** Creates a new AVAILABLE asset. */
+    // Creates a new AVAILABLE asset.
     public Asset(UUID id, String assetTag, String name, String category,
                  LocalDate purchaseDate, LocalDate warrantyExpiry) {
         this.id             = id;
@@ -72,7 +72,7 @@ public class Asset {
         return STATUS_ASSIGNED.equals(status);
     }
 
-    /** Assigns to an employee. Only valid from AVAILABLE. */
+    // Assigns to an employee. Only valid from AVAILABLE.
     public void assignTo(UUID employeeId) {
         if (!STATUS_AVAILABLE.equals(status)) {
             throw new InvalidAssetStateException(
@@ -82,7 +82,7 @@ public class Asset {
         this.assignedTo = employeeId;
     }
 
-    /** Returns the asset to stock. Only valid from ASSIGNED. */
+    // Returns the asset to stock. Only valid from ASSIGNED.
     public void markReturned() {
         if (!STATUS_ASSIGNED.equals(status)) {
             throw new InvalidAssetStateException(
@@ -92,7 +92,7 @@ public class Asset {
         this.assignedTo = null;
     }
 
-    /** Updates lifecycle status directly (e.g. UNDER_REPAIR, LOST) — used by admin edits. */
+    // Updates lifecycle status directly for admin edits.
     public void changeStatus(String newStatus) {
         this.status = newStatus;
     }

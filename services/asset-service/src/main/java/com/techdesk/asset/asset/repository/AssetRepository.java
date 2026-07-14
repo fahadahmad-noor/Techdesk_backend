@@ -12,21 +12,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Asset repository — all reads exclude soft-deleted rows unless stated otherwise. */
+// Asset repository excluding soft-deleted rows by default.
 public interface AssetRepository extends JpaRepository<Asset, UUID> {
 
-    /**
-     * Duplicate-tag guard. Deliberately ignores {@code deletedAt}: {@code asset_tag} is a
-     * physical serial number with a DB-level UNIQUE constraint spanning all rows (including
-     * soft-deleted), so the app-level check must match that scope to avoid a save-time
-     * constraint violation being surfaced as a 500.
-     */
+    // Duplicate-tag guard spanning all rows including soft-deleted ones.
     boolean existsByAssetTag(String assetTag);
 
-    /** Fetches a live asset by id (soft-deleted rows are treated as absent). */
+    // Fetches a live asset by id.
     Optional<Asset> findByIdAndDeletedAtIsNull(UUID id);
 
-    /** Paginated, filtered listing (status/category optional), excluding soft-deleted rows. */
+    // Paginated, filtered listing excluding soft-deleted rows.
     @Query("""
             SELECT a FROM Asset a
             WHERE a.deletedAt IS NULL
@@ -38,10 +33,10 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
                        @Param("category") String category,
                        Pageable pageable);
 
-    /** Assets currently assigned to a given employee (EMPLOYEE "My Assets" view). */
+    // Assets currently assigned to a given employee.
     List<Asset> findByAssignedToAndDeletedAtIsNull(UUID assignedTo);
 
-    /** Warranty-expiry job: live assets whose warranty falls within the alert window. */
+    // Live assets whose warranty falls within the alert window.
     @Query("""
             SELECT a FROM Asset a
             WHERE a.deletedAt IS NULL
@@ -51,6 +46,6 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
     List<Asset> findExpiringWarranties(@Param("today") LocalDate today,
                                        @Param("cutoff") LocalDate cutoff);
 
-    /** Internal availability check for gadget-service: first AVAILABLE asset in a category. */
+    // Internal availability check for the first AVAILABLE asset in a category.
     Optional<Asset> findFirstByCategoryAndStatusAndDeletedAtIsNull(String category, String status);
 }

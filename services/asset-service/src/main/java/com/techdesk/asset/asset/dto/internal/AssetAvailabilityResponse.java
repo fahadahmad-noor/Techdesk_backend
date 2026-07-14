@@ -2,10 +2,7 @@ package com.techdesk.asset.asset.dto.internal;
 
 import java.util.UUID;
 
-/**
- * Internal response for gadget-service's availability check. If {@code available} is false,
- * {@code assetId} is null and the caller routes the request to procurement.
- */
+// Internal response for gadget-service's availability check.
 public record AssetAvailabilityResponse(
         boolean available,
         UUID assetId,

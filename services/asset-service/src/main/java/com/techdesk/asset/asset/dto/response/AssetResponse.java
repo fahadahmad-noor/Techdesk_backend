@@ -6,7 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-/** Asset representation returned by the REST API. */
+// Asset representation returned by the REST API.
 public record AssetResponse(
         UUID id,
         String assetTag,

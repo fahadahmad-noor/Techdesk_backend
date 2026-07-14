@@ -9,7 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** Asset-service exception handler — maps domain exceptions to HTTP statuses. */
+// Asset-service exception handler mapping domain exceptions to HTTP statuses.
 @RestControllerAdvice(basePackages = "com.techdesk.asset.asset.controller")
 public class AssetExceptionHandler extends GlobalExceptionHandler {
 

@@ -8,13 +8,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-/**
- * Maps {@code public.audit_logs} — always the public schema, never a tenant schema.
- * Mirrors auth-service's proven entity shape. The JSONB {@code old_value}/{@code new_value}
- * columns exist in the table (V2) but are intentionally not mapped here yet; rich state-diff
- * capture arrives in Phase 5.2 (gadget audit replay) where it is actually required, and the
- * HMAC {@code signature} column is populated in Phase 6.3.
- */
+// Maps public.audit_logs for recording audit entries.
 @Entity
 @Table(name = "audit_logs", schema = "public")
 public class AuditLog {

@@ -6,11 +6,7 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
-/**
- * Feign client to notification-service's internal ingestion endpoint. Used by the
- * warranty-expiry job to notify IT Managers. Calls are made best-effort by the caller —
- * a notification-service outage must never break asset operations.
- */
+// Feign client for sending best-effort notifications.
 @FeignClient(
         name = "notification-service",
         path = "/internal/notification-events",

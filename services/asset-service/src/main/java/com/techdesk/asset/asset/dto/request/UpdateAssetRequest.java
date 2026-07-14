@@ -5,11 +5,7 @@ import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 
-/**
- * Request body for PATCH /api/assets/{id}. All fields optional — only non-null values are
- * applied. {@code status} allows admin lifecycle moves (e.g. UNDER_REPAIR, LOST); the
- * ASSIGNED/AVAILABLE transitions go through the dedicated assign/return endpoints.
- */
+// Request body for updating an asset with optional fields.
 public record UpdateAssetRequest(
 
         @Size(max = 100, message = "Name must not exceed 100 characters")

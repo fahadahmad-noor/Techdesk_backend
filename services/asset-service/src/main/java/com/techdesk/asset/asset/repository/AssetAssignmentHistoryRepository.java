@@ -10,9 +10,9 @@ import java.util.UUID;
 public interface AssetAssignmentHistoryRepository
         extends JpaRepository<AssetAssignmentHistory, UUID> {
 
-    /** The currently-open assignment for an asset (used to identify the current holder). */
+    // The currently open assignment for an asset.
     Optional<AssetAssignmentHistory> findByAssetIdAndReturnedAtIsNull(UUID assetId);
 
-    /** Full assignment history for an asset, newest first. */
+    // Full assignment history for an asset, newest first.
     List<AssetAssignmentHistory> findByAssetIdOrderByAssignedAtDesc(UUID assetId);
 }

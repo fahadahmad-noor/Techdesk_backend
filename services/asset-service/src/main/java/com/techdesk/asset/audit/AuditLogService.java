@@ -13,14 +13,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-/**
- * Writes immutable audit entries to {@code public.audit_logs}. Actor and tenant are pulled
- * from the SecurityContext / TenantContext; request metadata (ip, user-agent) from the
- * current HTTP request when present.
- *
- * <p>Best-effort by design: an audit-write failure is logged but never propagates, so it
- * can never roll back or block the business transaction that triggered it.
- */
+// Writes immutable audit entries to public.audit_logs.
 @Service
 public class AuditLogService {
 
@@ -32,7 +25,7 @@ public class AuditLogService {
         this.auditLogRepository = auditLogRepository;
     }
 
-    /** Records an audit entry for a write action on an entity. */
+    // Records an audit entry for a write action on an entity.
     public void record(String action, String entityType, UUID entityId) {
         try {
             AuditLog entry = new AuditLog(

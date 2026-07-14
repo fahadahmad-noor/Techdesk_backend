@@ -9,15 +9,7 @@ import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-/**
- * Feign configuration for service-to-service calls that bypass the gateway. Propagates
- * the current tenant and the caller's Authorization header so the downstream service can
- * re-establish {@code TenantContext} and its SecurityContext, keeping multi-tenancy and
- * RBAC intact across the internal mesh.
- *
- * <p>Currently used only by asset-service; will be promoted to techdesk-common once a
- * second consumer (gadget-service, Phase 5.2) needs it.
- */
+// Feign configuration for service-to-service calls that bypass the gateway.
 @Configuration
 public class InternalServiceClientConfig {
 
@@ -37,7 +29,7 @@ public class InternalServiceClientConfig {
             template.header(SCHEMA_HEADER, tenant.schemaName());
         }
 
-        // Forward the caller's bearer token so the downstream principal/role is preserved.
+        // Forward the caller's bearer token to preserve the principal.
         String authHeader = currentAuthorizationHeader();
         if (authHeader != null) {
             template.header(AUTH_HEADER, authHeader);

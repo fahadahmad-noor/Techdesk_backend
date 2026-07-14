@@ -13,12 +13,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
-/**
- * Internal, non-gateway-routed API for gadget-service (Phase 5.2). Reachable only
- * service-to-service via {@code lb://asset-service}; the gateway does not expose
- * {@code /internal/**}. Enforces the ownership boundary — gadget-service asks asset-service
- * about availability/reservation rather than reading the assets table directly.
- */
+// Internal API for gadget-service, enforcing the ownership boundary.
 @RestController
 @RequestMapping("/internal/assets")
 public class InternalAssetController {

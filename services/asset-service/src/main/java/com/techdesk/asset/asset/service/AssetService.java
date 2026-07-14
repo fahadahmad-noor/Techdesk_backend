@@ -28,12 +28,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Orchestrates the asset lifecycle: CRUD, assign/return with full history, soft delete,
- * and the internal availability/reserve operations used by gadget-service. Enforces the
- * two conflict guards (duplicate tag, double-assignment) and writes an audit entry on
- * every mutation.
- */
+// Orchestrates the asset lifecycle including CRUD, assignment, and internal operations.
 @Service
 @Transactional
 public class AssetService {
@@ -179,7 +174,7 @@ public class AssetService {
                 .orElseGet(() -> AssetAvailabilityResponse.none(category));
     }
 
-    /** Reserves (assigns) an asset to an employee on behalf of a gadget request. */
+    // Reserves an asset to an employee on behalf of a gadget request.
     public AssetResponse reserve(UUID id, UUID employeeId, UUID actorId) {
         return assign(id, new AssignAssetRequest(employeeId), actorId);
     }
@@ -193,7 +188,7 @@ public class AssetService {
                 .orElseThrow(() -> new AssetNotFoundException(id));
     }
 
-    /** Builds the detailed 409 message naming the current holder + assignment date. */
+    // Builds a detailed 409 message naming the current holder and assignment date.
     private AssetAlreadyAssignedException buildAlreadyAssigned(Asset asset) {
         String assigneeName = "another employee";
         LocalDateTime assignedAt = null;

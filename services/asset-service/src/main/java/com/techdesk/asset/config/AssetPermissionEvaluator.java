@@ -9,15 +9,7 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Resolves asset-service permissions from the JWT role claim held in the SecurityContext
- * (set by {@code JwtAuthenticationFilter} in techdesk-common). This is the service-layer
- * (AOP) tier of the platform's three-layer RBAC (gateway → AOP → RLS).
- *
- * <p>Role→permission mapping is kept in-code here — the same convention ticket-service's
- * {@code RoleBasedPermissionEvaluator} uses — rather than a DB lookup, because these are
- * static role capabilities seeded per the roadmap's RBAC model.
- */
+// Resolves asset-service permissions from the JWT role claim.
 @Component
 public class AssetPermissionEvaluator implements PermissionEvaluator {
 
@@ -29,7 +21,7 @@ public class AssetPermissionEvaluator implements PermissionEvaluator {
             "COMPANY_ADMIN", union(STAFF_ASSET_PERMS, Set.of("ASSET_DELETE")),
             "IT_MANAGER",    STAFF_ASSET_PERMS,
             "IT_STAFF",      STAFF_ASSET_PERMS,
-            // Employees may read only their own assigned assets (scoped read handled in-service).
+            // Employees may read only their own assigned assets.
             "EMPLOYEE",      Set.of("ASSET_READ"),
             "AUDITOR",       Set.of("ASSET_READ")
     );
@@ -44,7 +36,7 @@ public class AssetPermissionEvaluator implements PermissionEvaluator {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null) return false;
 
-        // JwtAuthenticationFilter stores authorities as "ROLE_<roleName>"
+        // Authorities are stored as "ROLE_<roleName>"
         return auth.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .filter(a -> a.startsWith("ROLE_"))

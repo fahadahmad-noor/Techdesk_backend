@@ -1,19 +1,19 @@
-# Test profile — overrides application.yml during `mvn test` / CI/CD pipeline.
-# Hibernate validates ALL @Entity mappings against the live test database.
-spring:
-  jpa:
-    hibernate:
-      ddl-auto: validate
+# Test profile (activated by @ActiveProfiles("test") on @SpringBootTest tests).
+#
+# The base src/test/resources/application.yml already configures:
+#   - H2 in-memory datasource (MODE=PostgreSQL)
+#   - ddl-auto: create-drop (Hibernate creates tables from @Entity on boot, drops on shutdown)
+#   - flyway.enabled: false  (no Flyway migrations in tests — ddl-auto manages the schema)
+#   - multiTenancy: NONE     (disabled for unit/web-layer tests)
+#   - jwt.secret             (test-only value, minimum 32 chars)
+#   - eureka.client.enabled: false
+#
+# This file must NOT override ddl-auto or Flyway.  Flyway only has public-schema migration
+# scripts and cannot create tenant-schema tables (e.g. priority_rules, tickets, etc.).
+# Enabling Flyway here + ddl-auto:validate caused a SchemaManagementException on every
+# @SpringBootTest that loaded a full context.
+#
+# Only add overrides here if a test genuinely needs something different from the base config.
 
-  datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:techdesk}
-    username: ${DB_USER:techadmin}
-    password: ${DB_PASSWORD:techsecurepassword}
-
-  flyway:
-    enabled: true
-    locations: classpath:db/migration/public
-
-eureka:
-  client:
-    enabled: false
+priority:
+  conflict-threshold: 1
