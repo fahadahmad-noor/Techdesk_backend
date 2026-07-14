@@ -35,3 +35,6 @@ management:
   endpoint:
     health:
       show-details: always
+
+priority:
+  conflict-threshold: 1
