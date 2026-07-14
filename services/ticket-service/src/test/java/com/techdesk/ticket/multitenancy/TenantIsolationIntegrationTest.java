@@ -51,9 +51,9 @@ class TenantIsolationIntegrationTest {
         TenantContext.clear();
     }
 
-    // -----------------------------------------------------------------------
+
     // 1. TenantSchemaResolver
-    // -----------------------------------------------------------------------
+
 
     @Test
     @DisplayName("Resolver returns schema when TenantContext is populated")
@@ -69,9 +69,9 @@ class TenantIsolationIntegrationTest {
                 .isInstanceOf(TenantIsolationException.class);
     }
 
-    // -----------------------------------------------------------------------
+
     // 2. TenantConnectionProvider — validates search_path is switched
-    // -----------------------------------------------------------------------
+
 
     @Test
     @DisplayName("ConnectionProvider sets correct search_path for tenant schema")
@@ -97,9 +97,9 @@ class TenantIsolationIntegrationTest {
                 .isInstanceOf(TenantIsolationException.class);
     }
 
-    // -----------------------------------------------------------------------
+
     // 3. TenantIsolationGuard — SQL-level inspection
-    // -----------------------------------------------------------------------
+
 
     @Test
     @DisplayName("Guard passes clean SQL when TenantContext is set")
@@ -129,9 +129,9 @@ class TenantIsolationIntegrationTest {
                 .hasMessageContaining("tenant_acme");
     }
 
-    // -----------------------------------------------------------------------
+
     // 4. Concurrent isolation — two threads, two schemas, zero cross-contamination
-    // -----------------------------------------------------------------------
+
 
     @Test
     @DisplayName("Concurrent tenant requests carry isolated TenantContext — no ThreadLocal bleed")

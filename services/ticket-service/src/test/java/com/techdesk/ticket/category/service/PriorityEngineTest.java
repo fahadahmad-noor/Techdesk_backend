@@ -43,7 +43,7 @@ class PriorityEngineTest {
         return r;
     }
 
-    // --- Scenario 1: No rules configured → default MEDIUM ---
+    // Scenario 1: No rules configured default MEDIUM
     @Test
     @DisplayName("No active rules → default MEDIUM with reason")
     void noRules_defaultsMedium() {
@@ -59,7 +59,7 @@ class PriorityEngineTest {
         verify(eventPublisher, never()).publishEvent(any());
     }
 
-    // --- Scenario 2: Single rule, keyword matches ---
+    // Scenario 2: Single rule, keyword matches
     @Test
     @DisplayName("Single matching keyword → rule fires, returns rule's priority")
     void singleRule_keywordMatches_returnsPriority() {
@@ -74,7 +74,7 @@ class PriorityEngineTest {
         assertThat(result.defaultReason()).isNull();
     }
 
-    // --- Scenario 3: Keyword NOT in description → rule does not fire ---
+    // Scenario 3: Keyword NOT in description rule does not fire
     @Test
     @DisplayName("Keyword not in description → rule skipped, default MEDIUM")
     void singleRule_keywordNotMatch_defaultsMedium() {
@@ -89,7 +89,7 @@ class PriorityEngineTest {
         assertThat(result.matchedRuleIds()).isEmpty();
     }
 
-    // --- Scenario 4: Dept matches → rule fires ---
+    // Scenario 4: Dept matches rule fires
     @Test
     @DisplayName("Rule reporterDept=Finance, request dept=Finance → rule fires")
     void deptMatches_ruleFires() {
@@ -103,7 +103,7 @@ class PriorityEngineTest {
         assertThat(result.matchedRuleIds()).hasSize(1);
     }
 
-    // --- Scenario 5: Dept does NOT match → rule skipped ---
+    // Scenario 5: Dept does NOT match rule skipped
     @Test
     @DisplayName("Rule reporterDept=Finance, request dept=Engineering → rule skipped")
     void deptNotMatch_ruleSkipped() {
