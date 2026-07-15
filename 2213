@@ -1,0 +1,10 @@
+  feature/TD-001-initial-setup[m
+  feature/TD-002-auth-service-jwt[m
+  feature/TD-003-tenant-service[m
+  feature/TD-004-hibernate-multitenancy[m
+  feature/TD-005-rbac-user-management[m
+  feature/TD-006-priority-engine[m
+  feature/TD-007-ticket-crud[m
+  feature/TD-009-asset-management[m
+* [32mfeature/TD-010-gadget-workflow[m
+  main[m
