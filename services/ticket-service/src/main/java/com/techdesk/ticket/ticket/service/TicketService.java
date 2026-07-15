@@ -5,6 +5,7 @@ import com.techdesk.ticket.assignment.service.AutoAssignmentEngine;
 import com.techdesk.ticket.category.exception.CategoryNotFoundException;
 import com.techdesk.ticket.category.repository.TicketCategoryRepository;
 import com.techdesk.ticket.category.service.PriorityEngine;
+import com.techdesk.ticket.ticket.client.NotificationClient;
 import com.techdesk.ticket.ticket.dto.request.CreateCommentRequest;
 import com.techdesk.ticket.ticket.dto.request.CreateTicketRequest;
 import com.techdesk.ticket.ticket.dto.request.UpdateTicketStatusRequest;
@@ -21,6 +22,8 @@ import com.techdesk.ticket.ticket.exception.TicketNotFoundException;
 import com.techdesk.ticket.ticket.repository.TicketAssignmentLogRepository;
 import com.techdesk.ticket.ticket.repository.TicketCommentRepository;
 import com.techdesk.ticket.ticket.repository.TicketRepository;
+import com.techdesk.common.notification.NotificationEventRequest;
+import com.techdesk.common.notification.NotificationType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -54,6 +57,7 @@ public class TicketService {
     private final AutoAssignmentEngine autoAssignmentEngine;
     private final ApplicationEventPublisher eventPublisher;
     private final TicketStatusMachine statusMachine;
+    private final NotificationClient notificationClient;
 
     public TicketService(TicketRepository ticketRepository,
                          TicketCommentRepository commentRepository,
@@ -61,7 +65,8 @@ public class TicketService {
                          TicketCategoryRepository categoryRepository,
                          PriorityEngine priorityEngine,
                          AutoAssignmentEngine autoAssignmentEngine,
-                         ApplicationEventPublisher eventPublisher) {
+                         ApplicationEventPublisher eventPublisher,
+                         NotificationClient notificationClient) {
         this.ticketRepository  = ticketRepository;
         this.commentRepository = commentRepository;
         this.logRepository     = logRepository;
@@ -70,6 +75,7 @@ public class TicketService {
         this.autoAssignmentEngine = autoAssignmentEngine;
         this.eventPublisher    = eventPublisher;
         this.statusMachine     = new TicketStatusMachine(); // stateless
+        this.notificationClient = notificationClient;
     }
 
     // Creates a new ticket.
@@ -102,6 +108,10 @@ public class TicketService {
 
         log.info("Ticket created id={} priority={} reporter={}", saved.getId(), priority, reporterId);
 
+        notifySafe(reporterId, NotificationType.TICKET_CREATED,
+                "Ticket created: " + req.title(),
+                "Your ticket has been submitted with priority " + priority + ".");
+
         saved = autoAssign(saved, reporterId, priority);
 
         return TicketResponse.from(saved);
@@ -129,6 +139,10 @@ public class TicketService {
 
         eventPublisher.publishEvent(
                 new TicketStatusChangedEvent(this, saved.getId(), "OPEN", "AUTO_ASSIGNED", null, ROLE_SYSTEM));
+
+        notifySafe(outcome.assignedStaffId(), NotificationType.TICKET_ASSIGNED,
+                "New ticket assigned to you",
+                "Ticket '" + ticket.getTitle() + "' has been assigned to you.");
 
         log.info("Ticket {} auto-assigned to staffId={}", saved.getId(), outcome.assignedStaffId());
         return saved;
@@ -198,6 +212,13 @@ public class TicketService {
                 new TicketStatusChangedEvent(this, saved.getId(), previousStatus,
                         req.newStatus(), callerId, callerRole));
 
+        // Notify reporter when ticket is resolved
+        if ("RESOLVED".equals(req.newStatus())) {
+            notifySafe(saved.getReporterId(), NotificationType.TICKET_RESOLVED,
+                    "Your ticket has been resolved",
+                    "Ticket '" + saved.getTitle() + "' has been marked as resolved.");
+        }
+
         log.info("Ticket {} status changed {} → {} by {}", ticketId, previousStatus, req.newStatus(), callerId);
         return TicketResponse.from(saved);
     }
@@ -225,6 +246,18 @@ public class TicketService {
         writeLog(ticket, null, authorId, "COMMENT_ADDED",
                 String.format("{\"isInternal\":%s}", req.isInternal()));
 
+        // Notify the other party (non-internal comments only)
+        if (!req.isInternal()) {
+            UUID recipientId = ROLE_EMPLOYEE.equals(authorRole)
+                    ? ticket.getAssignedTo()   // employee commented → notify assigned staff
+                    : ticket.getReporterId();   // staff commented → notify reporter
+            if (recipientId != null) {
+                notifySafe(recipientId, NotificationType.COMMENT_ADDED,
+                        "New comment on ticket: " + ticket.getTitle(),
+                        "A new comment has been added to your ticket.");
+            }
+        }
+
         log.info("Comment added to ticket={} by={} internal={}", ticketId, authorId, req.isInternal());
         return CommentResponse.from(saved);
     }
@@ -246,5 +279,15 @@ public class TicketService {
         var entry = new TicketAssignmentLog(
                 UUID.randomUUID(), ticket, assignedTo, actorId, action, reasonJson);
         logRepository.save(entry);
+    }
+
+    // Best-effort notification — a downstream outage must never break core ticket operations.
+    private void notifySafe(UUID recipientId, NotificationType type, String title, String message) {
+        if (recipientId == null) return;
+        try {
+            notificationClient.send(new NotificationEventRequest(recipientId, null, type, title, message));
+        } catch (Exception ex) {
+            log.warn("Failed to send notification type={} title={}: {}", type, title, ex.getMessage());
+        }
     }
 }
