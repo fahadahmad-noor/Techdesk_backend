@@ -81,4 +81,11 @@ public class SchemaProvisioningService {
                     rollbackEx);
         }
     }
+
+    // Public entry point for callers that need to drop an already-provisioned schema
+    // after a later onboarding step fails (e.g. default admin user creation) — reuses
+    // the same best-effort rollback as an internal provisioning failure.
+    public void dropSchema(String schemaName) {
+        attemptRollback(schemaName);
+    }
 }

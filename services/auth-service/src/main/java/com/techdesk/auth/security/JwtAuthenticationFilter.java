@@ -13,14 +13,14 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
 
-// Reads Bearer token from Authorization header and populates the SecurityContext
-@Component
+// Reads Bearer token from Authorization header and populates the SecurityContext.
+// Intentionally NOT a @Component — see SecurityConfig, which declares this as an explicit
+// @Bean to avoid Spring Boot auto-registering it a second time as a blanket servlet filter.
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);

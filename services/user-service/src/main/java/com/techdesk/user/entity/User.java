@@ -77,4 +77,5 @@ public class User {
     public void setDepartment(Department department) { this.department = department; }
     public void setFirstName(String firstName) { this.firstName = firstName; }
     public void setLastName(String lastName) { this.lastName = lastName; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
 }

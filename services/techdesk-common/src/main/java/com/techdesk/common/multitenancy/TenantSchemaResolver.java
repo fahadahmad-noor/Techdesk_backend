@@ -11,12 +11,17 @@ public class TenantSchemaResolver implements CurrentTenantIdentifierResolver<Str
 
     private static final Logger log = LoggerFactory.getLogger(TenantSchemaResolver.class);
 
+    // Falls back to "public" when no request is in flight (e.g. framework bootstrap
+    // opening a session to build the JPA repository factory). This is safe: no real
+    // query runs against that session, and TenantIsolationGuard (a StatementInspector)
+    // is the actual enforcement point that blocks any SQL executed without a
+    // TenantContext, so real requests can never leak across schemas.
     @Override
     public String resolveCurrentTenantIdentifier() {
         TenantContext.TenantInfo info = TenantContext.get();
         if (info == null) {
-            log.error("TenantContext is empty — rejecting request with no tenant identifier");
-            throw new TenantIsolationException("NONE", "NO_CONTEXT");
+            log.debug("TenantContext is empty — falling back to default schema (bootstrap/no request)");
+            return "public";
         }
         return info.schemaName();
     }

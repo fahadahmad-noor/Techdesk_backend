@@ -11,9 +11,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-// Resolves X-Tenant-ID from subdomain only.
-// JWT-based extraction was removed: reading JWT payload without signature verification
-// is a security risk — the downstream service is the trusted JWT verifier.
+// Resolves X-Tenant-ID from subdomain — the primary resolution path.
+// JWT-based fallback (only when no subdomain is present) is handled separately by
+// JwtRoleAuthorizationFilter, which verifies the JWT's signature first — reading a JWT
+// payload without signature verification would be a security risk, so that path never
+// happens here.
 @Component
 public class TenantHeaderFilter implements GlobalFilter, Ordered {
 

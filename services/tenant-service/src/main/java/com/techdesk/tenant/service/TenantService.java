@@ -7,6 +7,7 @@ import com.techdesk.tenant.dto.response.TenantSummaryResponse;
 import com.techdesk.tenant.entity.Tenant;
 import com.techdesk.tenant.entity.TenantPlan;
 import com.techdesk.tenant.entity.TenantStatus;
+import com.techdesk.tenant.exception.SchemaProvisioningException;
 import com.techdesk.tenant.exception.TenantAlreadyExistsException;
 import com.techdesk.tenant.exception.TenantNotFoundException;
 import com.techdesk.tenant.repository.TenantRepository;
@@ -117,6 +118,12 @@ public class TenantService {
             } catch (Exception cleanupEx) {
                 log.error("CRITICAL: Failed to clean up orphan tenant record id={}. Manual cleanup required.", tenant.getId(), cleanupEx);
             }
+            // SchemaProvisioningException already drops the schema itself on internal failure.
+            // Any other exception means schema provisioning succeeded but a later step
+            // (admin user creation, etc.) failed — the schema is now orphaned and must be dropped too.
+            if (!(ex instanceof SchemaProvisioningException)) {
+                schemaProvisioningService.dropSchema(schemaName);
+            }
             throw ex;
         }
 
@@ -182,6 +189,9 @@ public class TenantService {
                 .collect(Collectors.joining());
     }
 
+    // Well-known id seeded by V13__seed_default_roles_permissions.sql — same in every tenant schema
+    private static final UUID COMPANY_ADMIN_ROLE_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
+
     // Inserts the first COMPANY_ADMIN directly into the new schema using raw SQL.
     // schemaName is validated against SAFE_SCHEMA before use — SQL injection is not possible.
     private void createDefaultAdminUser(String schemaName, CreateTenantRequest request, String hashedPassword) {
@@ -191,8 +201,8 @@ public class TenantService {
         }
 
         String sql = String.format(
-            "INSERT INTO \"%s\".users (id, email, password_hash, first_name, last_name, role, status) " +
-            "VALUES (?, ?, ?, ?, ?, 'COMPANY_ADMIN', 'INVITED')",
+            "INSERT INTO \"%s\".users (id, email, password_hash, first_name, last_name, role, role_id, status) " +
+            "VALUES (?, ?, ?, ?, ?, 'COMPANY_ADMIN', ?, 'INVITED')",
             schemaName
         );
 
@@ -201,7 +211,8 @@ public class TenantService {
                 request.getAdminEmail(),
                 hashedPassword,
                 request.getAdminFirstName(),
-                request.getAdminLastName()
+                request.getAdminLastName(),
+                COMPANY_ADMIN_ROLE_ID
         );
 
         log.info("Default COMPANY_ADMIN created in schema '{}' for email '{}'.", schemaName, request.getAdminEmail());

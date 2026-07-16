@@ -28,19 +28,21 @@ public class PermissionEvaluatorImpl implements PermissionEvaluator {
 
     @Override
     public boolean hasPermission(String userId, String permission) {
-        UUID uid = UUID.fromString(userId);
+        return getEffectivePermissions(UUID.fromString(userId)).contains(permission);
+    }
 
-        // Collect role-level permissions
+    // Flattened effective permission set: role-level grants with per-user overrides applied
+    // (explicit deny always wins over a role grant). Backs GET /api/users/{id}/permissions.
+    public Set<String> getEffectivePermissions(UUID userId) {
         Set<String> allowed = new HashSet<>();
-        userRepository.findById(uid).ifPresent(user -> {
+        userRepository.findById(userId).ifPresent(user -> {
             if (user.getRoleEntity() != null) {
                 user.getRoleEntity().getPermissions()
                         .forEach(p -> allowed.add(p.getCode()));
             }
         });
 
-        // Apply per-user overrides — deny takes precedence over role grant
-        for (UserPermission override : userPermissionRepository.findByUserId(uid)) {
+        for (UserPermission override : userPermissionRepository.findByUserId(userId)) {
             String code = override.getPermission().getCode();
             if (override.isGranted()) {
                 allowed.add(code);
@@ -49,6 +51,6 @@ public class PermissionEvaluatorImpl implements PermissionEvaluator {
             }
         }
 
-        return allowed.contains(permission);
+        return allowed;
     }
 }

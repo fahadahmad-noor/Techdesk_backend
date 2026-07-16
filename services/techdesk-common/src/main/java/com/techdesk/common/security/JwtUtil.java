@@ -10,7 +10,7 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 
 // Read-only JWT parser — consuming services never issue tokens
-@Component
+@Component("commonJwtUtil")
 public class JwtUtil {
 
     private final SecretKey signingKey;

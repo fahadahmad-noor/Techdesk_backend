@@ -13,5 +13,9 @@ public record CreateCategoryRequest(
         String name,
 
         @Size(max = 500, message = "Description must not exceed 500 characters")
-        String description
+        String description,
+
+        /** Optional — matches {@code staff_skills.skill} for the auto-assignment engine's skillMatchScore. */
+        @Size(max = 50, message = "Required skill must not exceed 50 characters")
+        String requiredSkill
 ) {}

@@ -1,5 +1,7 @@
 package com.techdesk.ticket.ticket.service;
 
+import com.techdesk.ticket.assignment.service.AssignmentOutcome;
+import com.techdesk.ticket.assignment.service.AutoAssignmentEngine;
 import com.techdesk.ticket.category.exception.CategoryNotFoundException;
 import com.techdesk.ticket.category.repository.TicketCategoryRepository;
 import com.techdesk.ticket.category.service.PriorityEngine;
@@ -41,11 +43,15 @@ public class TicketService {
     // Restricts employees from posting internal notes or seeing internal comments.
     private static final String ROLE_EMPLOYEE = "EMPLOYEE";
 
+    // Actor recorded when the auto-assignment engine (not a human) moves a ticket's status.
+    private static final String ROLE_SYSTEM = "SYSTEM";
+
     private final TicketRepository ticketRepository;
     private final TicketCommentRepository commentRepository;
     private final TicketAssignmentLogRepository logRepository;
     private final TicketCategoryRepository categoryRepository;
     private final PriorityEngine priorityEngine;
+    private final AutoAssignmentEngine autoAssignmentEngine;
     private final ApplicationEventPublisher eventPublisher;
     private final TicketStatusMachine statusMachine;
 
@@ -54,12 +60,14 @@ public class TicketService {
                          TicketAssignmentLogRepository logRepository,
                          TicketCategoryRepository categoryRepository,
                          PriorityEngine priorityEngine,
+                         AutoAssignmentEngine autoAssignmentEngine,
                          ApplicationEventPublisher eventPublisher) {
         this.ticketRepository  = ticketRepository;
         this.commentRepository = commentRepository;
         this.logRepository     = logRepository;
         this.categoryRepository = categoryRepository;
         this.priorityEngine    = priorityEngine;
+        this.autoAssignmentEngine = autoAssignmentEngine;
         this.eventPublisher    = eventPublisher;
         this.statusMachine     = new TicketStatusMachine(); // stateless
     }
@@ -93,7 +101,37 @@ public class TicketService {
                 new TicketStatusChangedEvent(this, saved.getId(), null, "OPEN", reporterId, reporterRole));
 
         log.info("Ticket created id={} priority={} reporter={}", saved.getId(), priority, reporterId);
+
+        saved = autoAssign(saved, reporterId, priority);
+
         return TicketResponse.from(saved);
+    }
+
+    // Runs the auto-assignment engine right after creation and, if a staff member was
+    // selected, transitions OPEN → AUTO_ASSIGNED as the SYSTEM actor. Leaves the ticket
+    // OPEN (for manual assignment) if no eligible IT_STAFF exists yet. Passing the
+    // priority engine's output through lets the assignment engine's priorityExperience
+    // factor reward staff with a track record at this same priority level.
+    private Ticket autoAssign(Ticket ticket, UUID reporterId, String priority) {
+        AssignmentOutcome outcome = autoAssignmentEngine.assign(ticket.getCategory(), reporterId, priority);
+
+        if (!outcome.isAssigned()) {
+            log.info("Ticket {} left OPEN — no eligible IT_STAFF for auto-assignment", ticket.getId());
+            return ticket;
+        }
+
+        statusMachine.validate(ticket.getStatus(), "AUTO_ASSIGNED", ROLE_SYSTEM);
+        ticket.assignTo(outcome.assignedStaffId());
+        ticket.updateStatus("AUTO_ASSIGNED");
+        var saved = ticketRepository.save(ticket);
+
+        writeLog(saved, outcome.assignedStaffId(), null, "ASSIGNED", outcome.reasonJson());
+
+        eventPublisher.publishEvent(
+                new TicketStatusChangedEvent(this, saved.getId(), "OPEN", "AUTO_ASSIGNED", null, ROLE_SYSTEM));
+
+        log.info("Ticket {} auto-assigned to staffId={}", saved.getId(), outcome.assignedStaffId());
+        return saved;
     }
 
     // Lists tickets with optional filters.

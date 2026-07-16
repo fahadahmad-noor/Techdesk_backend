@@ -53,17 +53,14 @@ class PermissionEvaluatorTest {
     @DisplayName("Explicit deny override removes role-granted permission")
     void denyOverrideRemovesRoleGrant() {
         UUID userId = UUID.randomUUID();
-        UUID permId = UUID.randomUUID();
 
         var perm = mock(Permission.class);
         when(perm.getCode()).thenReturn("TICKET_CREATE");
-        when(perm.getId()).thenReturn(permId);
 
         var role = mock(Role.class);
         when(role.getPermissions()).thenReturn(Set.of(perm));
 
         var user = mock(User.class);
-        when(user.getId()).thenReturn(userId);
         when(user.getRoleEntity()).thenReturn(role);
 
         // User-level explicit deny

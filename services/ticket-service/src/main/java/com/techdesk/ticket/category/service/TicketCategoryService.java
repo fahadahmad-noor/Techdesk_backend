@@ -40,7 +40,7 @@ public class TicketCategoryService {
         if (categoryRepository.existsByName(req.name())) {
             throw new CategoryAlreadyExistsException(req.name());
         }
-        var category = new TicketCategory(UUID.randomUUID(), req.name(), req.description());
+        var category = new TicketCategory(UUID.randomUUID(), req.name(), req.description(), req.requiredSkill());
         var saved = categoryRepository.save(category);
         log.info("Created ticket category id={} name={}", saved.getId(), saved.getName());
         return CategoryResponse.from(saved);

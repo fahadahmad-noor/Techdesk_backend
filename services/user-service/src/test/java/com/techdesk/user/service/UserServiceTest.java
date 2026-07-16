@@ -6,6 +6,7 @@ import com.techdesk.user.entity.Role;
 import com.techdesk.user.entity.User;
 import com.techdesk.user.exception.UserAlreadyExistsException;
 import com.techdesk.user.repository.DepartmentRepository;
+import com.techdesk.user.repository.InviteTokenRepository;
 import com.techdesk.user.repository.RoleRepository;
 import com.techdesk.user.repository.UserRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -29,14 +30,19 @@ class UserServiceTest {
     @Mock UserRepository userRepository;
     @Mock RoleRepository roleRepository;
     @Mock DepartmentRepository departmentRepository;
+    @Mock InviteTokenRepository inviteTokenRepository;
+    @Mock PermissionEvaluatorImpl permissionEvaluator;
+    @Mock EmailService emailService;
 
     @InjectMocks UserService userService;
 
+    // lenient(): shared across tests that only need a subset of these stubs — not every
+    // caller invokes getId()/getPermissions(), and strict stubbing would flag the rest as unused.
     private Role buildRole() {
         Role r = mock(Role.class);
-        when(r.getId()).thenReturn(UUID.randomUUID());
+        lenient().when(r.getId()).thenReturn(UUID.randomUUID());
         when(r.getName()).thenReturn("EMPLOYEE");
-        when(r.getPermissions()).thenReturn(java.util.Set.of());
+        lenient().when(r.getPermissions()).thenReturn(java.util.Set.of());
         return r;
     }
 
