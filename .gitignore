@@ -26,6 +26,7 @@ logs/
 frontend/
 
 # Exclude resources directory
+../RESOURCES/
 Resourcess/
 
 

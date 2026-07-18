@@ -47,6 +47,18 @@ public class Ticket {
     @Column(name = "is_sla_breached", nullable = false)
     private boolean isSlaBreached = false;
 
+    /** Set true by sla-service once the one-time SLA warning notification has fired (V25). */
+    @Column(name = "sla_warning_sent", nullable = false)
+    private boolean slaWarningSent = false;
+
+    /** Set-once when the ticket first reaches IN_PROGRESS — drives response-SLA reporting (V27). */
+    @Column(name = "first_response_at")
+    private LocalDateTime firstResponseAt;
+
+    /** Set-once when the ticket first reaches RESOLVED — drives resolution-time reporting (V27). */
+    @Column(name = "resolved_at")
+    private LocalDateTime resolvedAt;
+
     /** Hibernate optimistic-lock counter. */
     @Version
     @Column(nullable = false)
@@ -86,11 +98,27 @@ public class Ticket {
     public void updateStatus(String newStatus) {
         this.status    = newStatus;
         this.updatedAt = LocalDateTime.now();
+
+        // Set-once reporting timestamps (V27). Stamped on the FIRST transition into each
+        // state and never overwritten, so a WAITING→IN_PROGRESS bounce or a REOPEN→RESOLVED
+        // cycle preserves the original first-response / first-resolution measurement.
+        if ("IN_PROGRESS".equals(newStatus) && this.firstResponseAt == null) {
+            this.firstResponseAt = this.updatedAt;
+        }
+        if ("RESOLVED".equals(newStatus) && this.resolvedAt == null) {
+            this.resolvedAt = this.updatedAt;
+        }
     }
 
     public void assignTo(UUID staffId) {
         this.assignedTo = staffId;
         this.updatedAt  = LocalDateTime.now();
+    }
+
+    /** Stamps the SLA resolution deadline (business-hours-aware value computed by the caller). */
+    public void setSlaDeadline(LocalDateTime slaDueAt) {
+        this.slaDueAt  = slaDueAt;
+        this.updatedAt = LocalDateTime.now();
     }
 
 
@@ -107,6 +135,9 @@ public class Ticket {
     public UUID getAssignedTo()        { return assignedTo; }
     public LocalDateTime getSlaDueAt() { return slaDueAt; }
     public boolean isSlaBreached()     { return isSlaBreached; }
+    public boolean isSlaWarningSent()  { return slaWarningSent; }
+    public LocalDateTime getFirstResponseAt() { return firstResponseAt; }
+    public LocalDateTime getResolvedAt()      { return resolvedAt; }
     public int getVersion()            { return version; }
     public LocalDateTime getCreatedAt(){ return createdAt; }
     public LocalDateTime getUpdatedAt(){ return updatedAt; }

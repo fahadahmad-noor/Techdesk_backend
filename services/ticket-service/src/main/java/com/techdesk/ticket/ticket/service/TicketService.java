@@ -1,11 +1,14 @@
 package com.techdesk.ticket.ticket.service;
 
+import com.techdesk.common.audit.AuditEventPublisher;
 import com.techdesk.ticket.assignment.service.AssignmentOutcome;
 import com.techdesk.ticket.assignment.service.AutoAssignmentEngine;
 import com.techdesk.ticket.category.exception.CategoryNotFoundException;
 import com.techdesk.ticket.category.repository.TicketCategoryRepository;
 import com.techdesk.ticket.category.service.PriorityEngine;
 import com.techdesk.ticket.ticket.client.NotificationClient;
+import com.techdesk.ticket.ticket.client.SlaClient;
+import com.techdesk.ticket.ticket.client.dto.SlaPolicyResponse;
 import com.techdesk.ticket.ticket.dto.request.CreateCommentRequest;
 import com.techdesk.ticket.ticket.dto.request.CreateTicketRequest;
 import com.techdesk.ticket.ticket.dto.request.UpdateTicketStatusRequest;
@@ -24,14 +27,17 @@ import com.techdesk.ticket.ticket.repository.TicketCommentRepository;
 import com.techdesk.ticket.ticket.repository.TicketRepository;
 import com.techdesk.common.notification.NotificationEventRequest;
 import com.techdesk.common.notification.NotificationType;
+import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -46,6 +52,9 @@ public class TicketService {
     // Restricts employees from posting internal notes or seeing internal comments.
     private static final String ROLE_EMPLOYEE = "EMPLOYEE";
 
+    // IT staff may only read tickets assigned to them (object-level authorization).
+    private static final String ROLE_IT_STAFF = "IT_STAFF";
+
     // Actor recorded when the auto-assignment engine (not a human) moves a ticket's status.
     private static final String ROLE_SYSTEM = "SYSTEM";
 
@@ -58,6 +67,11 @@ public class TicketService {
     private final ApplicationEventPublisher eventPublisher;
     private final TicketStatusMachine statusMachine;
     private final NotificationClient notificationClient;
+    private final SlaClient slaClient;
+    private final AuditEventPublisher auditEventPublisher;
+
+    // Entity type recorded on the central (signed) audit trail for ticket actions.
+    private static final String AUDIT_ENTITY_TICKET = "TICKET";
 
     public TicketService(TicketRepository ticketRepository,
                          TicketCommentRepository commentRepository,
@@ -66,7 +80,9 @@ public class TicketService {
                          PriorityEngine priorityEngine,
                          AutoAssignmentEngine autoAssignmentEngine,
                          ApplicationEventPublisher eventPublisher,
-                         NotificationClient notificationClient) {
+                         NotificationClient notificationClient,
+                         SlaClient slaClient,
+                         AuditEventPublisher auditEventPublisher) {
         this.ticketRepository  = ticketRepository;
         this.commentRepository = commentRepository;
         this.logRepository     = logRepository;
@@ -76,6 +92,8 @@ public class TicketService {
         this.eventPublisher    = eventPublisher;
         this.statusMachine     = new TicketStatusMachine(); // stateless
         this.notificationClient = notificationClient;
+        this.slaClient         = slaClient;
+        this.auditEventPublisher = auditEventPublisher;
     }
 
     // Creates a new ticket.
@@ -96,11 +114,19 @@ public class TicketService {
                 category,
                 reporterId
         );
+
+        // Stamp the SLA deadline from the matching policy (best-effort — see stampSlaDeadline).
+        stampSlaDeadline(ticket, req.categoryId(), priority);
+
         var saved = ticketRepository.save(ticket);
 
         // Audit log
         writeLog(saved, null, reporterId, "CREATED",
                 String.format("{\"priority\":\"%s\",\"source\":\"engine\"}", priority));
+
+        // Central signed audit trail (async, HMAC-signed → public.audit_logs)
+        auditEventPublisher.publish("TICKET_CREATED", AUDIT_ENTITY_TICKET, saved.getId(),
+                null, String.format("{\"status\":\"OPEN\",\"priority\":\"%s\"}", priority));
 
         // Event (no previous status on creation)
         eventPublisher.publishEvent(
@@ -166,9 +192,20 @@ public class TicketService {
 
     // Returns full ticket detail with comments and assignment history.
     @Transactional(readOnly = true)
-    public TicketDetailResponse getTicketDetail(UUID ticketId, String callerRole) {
+    public TicketDetailResponse getTicketDetail(UUID ticketId, UUID callerId, String callerRole) {
         var ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new TicketNotFoundException(ticketId));
+
+        // Object-level authorization (fixes ticket IDOR): an EMPLOYEE may only read their own
+        // tickets, IT_STAFF only tickets assigned to them. Managers/admins (and SYSTEM) may read
+        // any ticket in the tenant. Return NotFound rather than Forbidden so a caller cannot even
+        // confirm the existence of a ticket that isn't theirs.
+        if (ROLE_EMPLOYEE.equals(callerRole) && !callerId.equals(ticket.getReporterId())) {
+            throw new TicketNotFoundException(ticketId);
+        }
+        if (ROLE_IT_STAFF.equals(callerRole) && !callerId.equals(ticket.getAssignedTo())) {
+            throw new TicketNotFoundException(ticketId);
+        }
 
         List<TicketComment> rawComments = commentRepository.findByTicketIdOrderByCreatedAtAsc(ticketId);
 
@@ -206,6 +243,11 @@ public class TicketService {
         // Audit log
         writeLog(saved, null, callerId, "STATUS_CHANGED",
                 String.format("{\"from\":\"%s\",\"to\":\"%s\"}", previousStatus, req.newStatus()));
+
+        // Central signed audit trail (async, HMAC-signed → public.audit_logs)
+        auditEventPublisher.publish("TICKET_STATUS_CHANGED", AUDIT_ENTITY_TICKET, saved.getId(),
+                String.format("{\"status\":\"%s\"}", previousStatus),
+                String.format("{\"status\":\"%s\"}", req.newStatus()));
 
         // Event
         eventPublisher.publishEvent(
@@ -272,6 +314,27 @@ public class TicketService {
                 .stream()
                 .map(AssignmentLogResponse::from)
                 .toList();
+    }
+
+    // Looks up the SLA policy for this category + priority and stamps sla_due_at on the ticket.
+    // Uses calendar time (now + resolutionHours) for a fast, simple deadline at creation; the
+    // business-hours-aware refinement lives in sla-service. Best-effort: if sla-service is down
+    // or has no matching policy, the ticket is still created — just without an SLA deadline.
+    private void stampSlaDeadline(Ticket ticket, UUID categoryId, String priority) {
+        try {
+            ResponseEntity<SlaPolicyResponse> resp = slaClient.getPolicy(categoryId, priority);
+            if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
+                int hours = resp.getBody().resolutionTimeHours();
+                ticket.setSlaDeadline(LocalDateTime.now().plusHours(hours));
+                log.info("Ticket SLA deadline set to +{}h for category={} priority={}",
+                        hours, categoryId, priority);
+            }
+        } catch (FeignException.NotFound nf) {
+            log.debug("No SLA policy for category={} priority={} — ticket created without deadline",
+                    categoryId, priority);
+        } catch (Exception ex) {
+            log.warn("SLA service unavailable, ticket created without SLA deadline: {}", ex.getMessage());
+        }
     }
 
     private void writeLog(Ticket ticket, UUID assignedTo, UUID actorId,

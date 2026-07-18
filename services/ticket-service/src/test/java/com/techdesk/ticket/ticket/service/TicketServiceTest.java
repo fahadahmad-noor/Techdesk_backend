@@ -51,6 +51,9 @@ class TicketServiceTest {
     @Mock PriorityEngine priorityEngine;
     @Mock AutoAssignmentEngine autoAssignmentEngine;
     @Mock ApplicationEventPublisher eventPublisher;
+    @Mock com.techdesk.ticket.ticket.client.NotificationClient notificationClient;
+    @Mock com.techdesk.ticket.ticket.client.SlaClient slaClient;
+    @Mock com.techdesk.common.audit.AuditEventPublisher auditEventPublisher;
 
     // TicketService uses constructor injection
     @InjectMocks TicketService ticketService;
@@ -210,10 +213,46 @@ class TicketServiceTest {
         when(commentRepository.findByTicketIdOrderByCreatedAtAsc(ticketId))
                 .thenReturn(List.of(publicComment, internalComment));
 
-        TicketDetailResponse detail = ticketService.getTicketDetail(ticketId, "EMPLOYEE");
+        // Caller is the reporter — allowed to view their own ticket.
+        TicketDetailResponse detail = ticketService.getTicketDetail(ticketId, reporterId, "EMPLOYEE");
 
         assertThat(detail.comments()).hasSize(1);
         assertThat(detail.comments().get(0).commentText()).isEqualTo("Public note");
         assertThat(detail.comments().get(0).isInternal()).isFalse();
+    }
+
+    // SECURITY (Phase 6.4 review): ticket GET-by-id must enforce object-level authorization.
+    @Test
+    @DisplayName("SECURITY: EMPLOYEE cannot read another employee's ticket (IDOR)")
+    void getTicketDetail_employeeReadingOthersTicket_throwsNotFound() {
+        var ticket = mockTicket("IN_PROGRESS"); // reporterId owns it
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+
+        UUID attacker = UUID.randomUUID(); // a different employee
+        assertThatThrownBy(() -> ticketService.getTicketDetail(ticketId, attacker, "EMPLOYEE"))
+                .isInstanceOf(TicketNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("SECURITY: IT_STAFF cannot read a ticket not assigned to them (IDOR)")
+    void getTicketDetail_staffReadingUnassignedTicket_throwsNotFound() {
+        var ticket = mockTicket("IN_PROGRESS"); // assignedTo is null / not this staffer
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+
+        UUID otherStaff = UUID.randomUUID();
+        assertThatThrownBy(() -> ticketService.getTicketDetail(ticketId, otherStaff, "IT_STAFF"))
+                .isInstanceOf(TicketNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("IT_MANAGER may read any ticket in the tenant")
+    void getTicketDetail_manager_allowed() {
+        var ticket = mockTicket("IN_PROGRESS");
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+        when(commentRepository.findByTicketIdOrderByCreatedAtAsc(ticketId)).thenReturn(List.of());
+        when(logRepository.findByTicketIdOrderByCreatedAtAsc(ticketId)).thenReturn(List.of());
+
+        TicketDetailResponse detail = ticketService.getTicketDetail(ticketId, UUID.randomUUID(), "IT_MANAGER");
+        assertThat(detail).isNotNull();
     }
 }

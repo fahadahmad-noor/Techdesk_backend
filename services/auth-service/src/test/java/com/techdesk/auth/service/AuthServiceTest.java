@@ -44,6 +44,7 @@ class AuthServiceTest {
     @Mock private JwtUtil jwtUtil;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private AuthenticationManager authenticationManager;
+    @Mock private LoginAttemptService loginAttemptService;
 
     @InjectMocks
     private AuthService authService;
@@ -129,6 +130,54 @@ class AuthServiceTest {
                 eq("IT_MANAGER"),
                 argThat(perms -> perms.contains("VIEW_ALL_TICKETS")
                         && perms.contains("APPROVE_GADGETS")));
+    }
+
+    @Test
+    @DisplayName("Locked account is rejected before password verification")
+    void login_lockedAccount_throwsAccountLockedAndSkipsAuth() {
+        when(loginAttemptService.secondsUntilUnlock(any(), eq("locked@company.com")))
+                .thenReturn(300L);
+
+        LoginRequest req = new LoginRequest();
+        req.setEmail("locked@company.com");
+        req.setPassword("whatever");
+
+        var ex = assertThrows(com.techdesk.auth.exception.AccountLockedException.class,
+                () -> authService.login(req));
+        assertEquals(300L, ex.getRetryAfterSeconds());
+        // The lock short-circuits: the credential check must never run.
+        verifyNoInteractions(authenticationManager);
+    }
+
+    @Test
+    @DisplayName("Wrong password records a failed attempt for lockout tracking")
+    void login_wrongPassword_recordsFailure() {
+        doThrow(new BadCredentialsException("Bad credentials"))
+                .when(authenticationManager).authenticate(any());
+
+        LoginRequest req = new LoginRequest();
+        req.setEmail("test@company.com");
+        req.setPassword("WrongPassword");
+
+        assertThrows(BadCredentialsException.class, () -> authService.login(req));
+        verify(loginAttemptService).recordFailure(any(), eq("test@company.com"));
+    }
+
+    @Test
+    @DisplayName("Successful login clears the failed-attempt counter")
+    void login_success_resetsAttempts() {
+        User user = buildUser("EMPLOYEE");
+        when(superAdminRepository.findByEmail(anyString())).thenReturn(Optional.empty());
+        when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(user));
+        when(jwtUtil.generateAccessToken(any(), any(), anyString(), any())).thenReturn("a");
+        when(jwtUtil.generateRefreshToken(any(), any(), anyString(), anyString())).thenReturn("r");
+
+        LoginRequest req = new LoginRequest();
+        req.setEmail("test@company.com");
+        req.setPassword("ValidPass1!");
+
+        authService.login(req);
+        verify(loginAttemptService).reset(any(), eq("test@company.com"));
     }
 
     // --- Forgot Password Tests ---

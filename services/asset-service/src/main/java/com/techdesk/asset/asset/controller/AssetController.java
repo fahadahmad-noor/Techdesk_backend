@@ -48,7 +48,7 @@ public class AssetController {
 
     // Assets currently assigned to the authenticated user.
     @GetMapping("/mine")
-    @RequiresPermission("ASSET_READ")
+    @RequiresPermission("ASSET_READ_OWN")
     public ResponseEntity<List<AssetResponse>> myAssets() {
         return ResponseEntity.ok(assetService.listAssignedTo(currentUserId()));
     }

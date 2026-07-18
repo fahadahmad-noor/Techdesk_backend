@@ -6,6 +6,7 @@ import com.techdesk.auth.dto.response.TokenResponse;
 import com.techdesk.auth.entity.PasswordResetToken;
 import com.techdesk.auth.entity.SuperAdmin;
 import com.techdesk.auth.entity.User;
+import com.techdesk.auth.exception.AccountLockedException;
 import com.techdesk.auth.exception.InvalidTokenException;
 import com.techdesk.auth.exception.UserNotFoundException;
 import com.techdesk.auth.multitenancy.TenantContextHolder;
@@ -17,7 +18,9 @@ import com.techdesk.auth.util.RolePermissionMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +42,7 @@ public class AuthService {
     private final JwtUtil jwtUtil;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
+    private final LoginAttemptService loginAttemptService;
 
     public AuthService(UserRepository userRepository,
                        SuperAdminRepository superAdminRepository,
@@ -47,7 +51,8 @@ public class AuthService {
                        EmailService emailService,
                        JwtUtil jwtUtil,
                        PasswordEncoder passwordEncoder,
-                       AuthenticationManager authenticationManager) {
+                       AuthenticationManager authenticationManager,
+                       LoginAttemptService loginAttemptService) {
         this.userRepository = userRepository;
         this.superAdminRepository = superAdminRepository;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
@@ -56,6 +61,7 @@ public class AuthService {
         this.jwtUtil = jwtUtil;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
+        this.loginAttemptService = loginAttemptService;
     }
 
     // Verifies credentials via Spring Security then returns a JWT access + refresh token pair.
@@ -64,8 +70,29 @@ public class AuthService {
         // Normalize email before any lookup — prevents case-sensitivity mismatch
         String email = request.getEmail().toLowerCase().trim();
 
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(email, request.getPassword()));
+        // Namespace lockout counters by tenant (null == super-admin login -> "super" bucket).
+        String lockoutTenant = TenantContextHolder.getCurrentSchema();
+
+        // Brute-force gate: refuse a locked account BEFORE verifying the password so the lock
+        // cannot be bypassed. Generic message — never reveals whether the email exists.
+        long lockRemaining = loginAttemptService.secondsUntilUnlock(lockoutTenant, email);
+        if (lockRemaining > 0) {
+            throw new AccountLockedException(lockRemaining);
+        }
+
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(email, request.getPassword()));
+        } catch (AuthenticationException ex) {
+            // Count only genuine credential failures; disabled/invited accounts are not brute force.
+            if (isBadCredentials(ex)) {
+                loginAttemptService.recordFailure(lockoutTenant, email);
+            }
+            throw ex;
+        }
+
+        // Credentials verified — clear the failure counter for this account.
+        loginAttemptService.reset(lockoutTenant, email);
 
         // Check public.super_admins first — Super Admin has no row in any tenant users table
         SuperAdmin superAdmin = superAdminRepository.findByEmail(email).orElse(null);
@@ -101,6 +128,12 @@ public class AuthService {
 
         log.info("User {} logged in successfully", user.getEmail());
         return new TokenResponse(accessToken, refreshToken);
+    }
+
+    // A wrong password (or unknown user, hidden as bad credentials by the provider) is brute-force
+    // material; a disabled/invited account is not, so it must not count toward the lockout threshold.
+    private boolean isBadCredentials(AuthenticationException ex) {
+        return ex instanceof BadCredentialsException;
     }
 
     // Rotates the refresh token and returns a new token pair — replay detection handled inside TokenService

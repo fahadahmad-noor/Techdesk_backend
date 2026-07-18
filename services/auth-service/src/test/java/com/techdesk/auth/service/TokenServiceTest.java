@@ -3,7 +3,7 @@ package com.techdesk.auth.service;
 import com.techdesk.auth.dto.response.TokenResponse;
 import com.techdesk.auth.entity.RefreshToken;
 import com.techdesk.auth.exception.InvalidTokenException;
-import com.techdesk.auth.repository.AuditLogRepository;
+import com.techdesk.common.audit.AuditEventPublisher;
 import com.techdesk.auth.repository.RefreshTokenRepository;
 import com.techdesk.auth.util.JwtUtil;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,7 +40,7 @@ class TokenServiceTest {
     private RefreshTokenRepository refreshTokenRepository;
 
     @Mock
-    private AuditLogRepository auditLogRepository;
+    private AuditEventPublisher auditEventPublisher;
 
     @InjectMocks
     private TokenService tokenService;
@@ -100,8 +100,9 @@ class TokenServiceTest {
         assertThrows(InvalidTokenException.class, () ->
                 tokenService.validateAndRotate(RAW_TOKEN, List.of()));
 
-        // Verify the security event was written to audit_logs
-        verify(auditLogRepository, atLeastOnce()).save(any());
+        // Verify the security event was published as a signed audit entry
+        verify(auditEventPublisher, atLeastOnce())
+                .publishWithActor(any(), any(), anyString(), anyString(), any());
     }
 
     // --- Normal Rotation Tests ---

@@ -152,7 +152,7 @@ public class GadgetRequestService {
     // Cancels request from any non-terminal state.
     @Transactional
     public GadgetRequestResponse cancel(UUID id) {
-        GadgetRequest request = load(id);
+        GadgetRequest request = loadOwned(id);
         if (GadgetRequestStatusMachine.isTerminal(request.getStatus())) {
             throw new InvalidGadgetStateException(
                     "Cannot cancel gadget request in terminal status: " + request.getStatus());
@@ -169,7 +169,7 @@ public class GadgetRequestService {
     // Returns request by ID.
     @Transactional(readOnly = true)
     public GadgetRequestResponse get(UUID id) {
-        return GadgetRequestResponse.from(load(id));
+        return GadgetRequestResponse.from(loadOwned(id));
     }
 
     // Lists requests with RBAC scoping.
@@ -249,6 +249,17 @@ public class GadgetRequestService {
         return requestRepository.findById(id)
                 .orElseThrow(() -> new GadgetRequestNotFoundException(
                         "Gadget request not found: " + id));
+    }
+
+    // Object-level authorization (fixes gadget-request IDOR): an EMPLOYEE may only read or act on
+    // their OWN request. Privileged roles (IT_MANAGER / IT_STAFF / COMPANY_ADMIN) are unrestricted.
+    // Throws NotFound (not Forbidden) so a caller cannot confirm another user's request exists.
+    private GadgetRequest loadOwned(UUID id) {
+        GadgetRequest request = load(id);
+        if (isEmployee() && !currentUserId().equals(request.getEmployeeId())) {
+            throw new GadgetRequestNotFoundException("Gadget request not found: " + id);
+        }
+        return request;
     }
 
     private void guardStatus(GadgetRequest request, String expectedStatus, String operation) {

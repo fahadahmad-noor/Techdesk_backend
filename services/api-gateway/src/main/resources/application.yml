@@ -4,8 +4,20 @@ server:
 spring:
   application:
     name: api-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  codec:
+    # Defense-in-depth: cap in-memory buffering of request bodies (files stream, unaffected).
+    max-in-memory-size: 5MB
   cloud:
     gateway:
+      # Global request-size cap (roadmap 6.4): reject bodies > 5MB with 413.
+      default-filters:
+        - name: RequestSize
+          args:
+            maxSize: 5MB
       routes:
         - id: auth-service
           uri: lb://auth-service
@@ -47,6 +59,12 @@ spring:
           uri: lb://file-service
           predicates:
             - Path=/api/files/**
+          # Override the 5MB default: file-service allows 10MB uploads (Phase 5.3).
+          # ~11MB here covers multipart encoding overhead so valid uploads aren't 413'd.
+          filters:
+            - name: RequestSize
+              args:
+                maxSize: 11534336
         - id: notification-service
           uri: lb://notification-service
           predicates:
@@ -66,6 +84,23 @@ spring:
 
 jwt:
   secret: ${JWT_SECRET}    # no default — missing env var = startup failure, same as auth-service
+
+# Phase 6.4 security hardening — all env-overridable, sane defaults for local dev.
+security:
+  rate-limit:
+    user:
+      limit: ${RATE_LIMIT_USER:100}
+      window-seconds: 60
+    auth-ip:
+      limit: ${RATE_LIMIT_AUTH_IP:10}
+      window-seconds: 60
+  cors:
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS:https://*.techdesk.com,http://localhost:5173}
+  headers:
+    content-security-policy: ${CONTENT_SECURITY_POLICY:default-src 'self'}
+    strict-transport-security: max-age=31536000; includeSubDomains
+    frame-options: DENY
+    referrer-policy: no-referrer
 
 eureka:
   client:

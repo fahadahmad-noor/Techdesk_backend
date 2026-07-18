@@ -4,16 +4,19 @@ import com.techdesk.file.attachment.client.GadgetRequestClient;
 import com.techdesk.file.attachment.client.TicketClient;
 import com.techdesk.file.attachment.dto.internal.ParentAccessInfo;
 import com.techdesk.file.attachment.dto.response.FileMetadataResponse;
+import com.techdesk.common.audit.AuditEvent;
 import com.techdesk.file.attachment.entity.FileAttachment;
 import com.techdesk.file.attachment.repository.FileAttachmentRepository;
-import com.techdesk.file.audit.AuditLogRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.event.EventListener;
 import org.springframework.core.io.Resource;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -24,19 +27,39 @@ import org.springframework.test.context.ActiveProfiles;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 // Integration test verifying the upload → persist → download lifecycle end-to-end.
-@SpringBootTest
+@SpringBootTest(properties = "audit.hmac.secret=test-audit-hmac-secret")
 @ActiveProfiles("test")
 class FileUploadIntegrationTest {
 
+    // Captures published audit events synchronously (the async writer persists them in prod).
+    @TestConfiguration
+    static class AuditCaptureConfig {
+        final List<AuditEvent> events = new CopyOnWriteArrayList<>();
+
+        @Bean
+        AuditEventCollector fileAuditEventCollector() {
+            return new AuditEventCollector(events);
+        }
+    }
+
+    static class AuditEventCollector {
+        private final List<AuditEvent> events;
+        AuditEventCollector(List<AuditEvent> events) { this.events = events; }
+
+        @EventListener
+        void on(AuditEvent e) { events.add(e); }
+    }
+
     @Autowired FileService fileService;
     @Autowired FileAttachmentRepository attachmentRepository;
-    @Autowired AuditLogRepository auditLogRepository;
+    @Autowired AuditCaptureConfig auditCapture;
 
     @MockBean TicketClient ticketClient;
     @MockBean GadgetRequestClient gadgetRequestClient;
@@ -55,7 +78,7 @@ class FileUploadIntegrationTest {
     @AfterEach
     void tearDown() {
         attachmentRepository.deleteAll();
-        auditLogRepository.deleteAll();
+        auditCapture.events.clear();
         SecurityContextHolder.clearContext();
     }
 
@@ -102,9 +125,9 @@ class FileUploadIntegrationTest {
 
         fileService.upload(file, "TICKET", ticketId);
 
-        boolean hasAuditEntry = auditLogRepository.findAll().stream()
-                .anyMatch(a -> "FILE_UPLOADED".equals(a.getAction())
-                            && "FILE".equals(a.getEntityType()));
+        boolean hasAuditEntry = auditCapture.events.stream()
+                .anyMatch(e -> "FILE_UPLOADED".equals(e.action())
+                            && "FILE".equals(e.entityType()));
         assertThat(hasAuditEntry).isTrue();
     }
 

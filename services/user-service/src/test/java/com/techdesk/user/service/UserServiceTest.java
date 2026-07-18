@@ -1,6 +1,7 @@
 package com.techdesk.user.service;
 
 import com.techdesk.user.dto.request.CreateUserRequest;
+import com.techdesk.user.dto.request.UpdateUserRequest;
 import com.techdesk.user.entity.Department;
 import com.techdesk.user.entity.Role;
 import com.techdesk.user.entity.User;
@@ -62,6 +63,53 @@ class UserServiceTest {
         assertThat(response.email()).isEqualTo("alice@ats.com");
         assertThat(response.status()).isEqualTo("ACTIVE");
         verify(userRepository).save(any(User.class));
+    }
+
+    // SECURITY (Phase 6.4 review): privilege escalation / mass-assignment fixes.
+
+    @Test
+    @DisplayName("SECURITY: updateUser rejects promotion to SUPER_ADMIN")
+    void updateUser_toSuperAdmin_throwsForbidden() {
+        UUID userId = UUID.randomUUID();
+        UUID roleId = UUID.randomUUID();
+        User existing = mock(User.class);
+        Role superAdmin = mock(Role.class);
+        when(superAdmin.getName()).thenReturn("SUPER_ADMIN");
+        when(userRepository.findById(userId)).thenReturn(Optional.of(existing));
+        when(roleRepository.findById(roleId)).thenReturn(Optional.of(superAdmin));
+
+        var req = new UpdateUserRequest(null, null, roleId, null, null);
+        assertThatThrownBy(() -> userService.updateUser(userId, req))
+                .isInstanceOf(com.techdesk.user.exception.ForbiddenRoleAssignmentException.class);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("SECURITY: updateUser rejects an arbitrary status value")
+    void updateUser_invalidStatus_throws() {
+        UUID userId = UUID.randomUUID();
+        User existing = mock(User.class);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(existing));
+
+        var req = new UpdateUserRequest(null, null, null, null, "GOD_MODE");
+        assertThatThrownBy(() -> userService.updateUser(userId, req))
+                .isInstanceOf(com.techdesk.user.exception.InvalidUserStatusException.class);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("createUser rejects SUPER_ADMIN role assignment")
+    void createUser_superAdminRole_throwsForbidden() {
+        UUID roleId = UUID.randomUUID();
+        Role superAdmin = mock(Role.class);
+        when(superAdmin.getName()).thenReturn("SUPER_ADMIN");
+        when(userRepository.existsByEmail("evil@ats.com")).thenReturn(false);
+        when(roleRepository.findById(roleId)).thenReturn(Optional.of(superAdmin));
+
+        var req = new CreateUserRequest("evil@ats.com", "password123", "E", "V", roleId, null);
+        assertThatThrownBy(() -> userService.createUser(req))
+                .isInstanceOf(com.techdesk.user.exception.ForbiddenRoleAssignmentException.class);
+        verify(userRepository, never()).save(any());
     }
 
     @Test

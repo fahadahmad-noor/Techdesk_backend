@@ -25,6 +25,13 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
+        <!-- Reactive Redis: backs the distributed fixed-window rate limiter (Phase 6.4).
+             Redis already runs in docker-compose; auth-service uses the servlet client. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis-reactive</artifactId>
+        </dependency>
+
         <!-- JWT signature verification for the gateway-level role-check filter (defense-in-depth
              RBAC layer). A self-contained copy, not a techdesk-common dependency, since that module
              is provided-scoped against spring-web (Servlet MVC) and this is a WebFlux application. -->

@@ -48,3 +48,9 @@ file:
 
 jwt:
   secret: ${JWT_SECRET:default-secret-key-for-development-only}
+
+audit:
+  hmac:
+    # MUST match AUDIT_HMAC_SECRET across every audit-writing service AND audit-service,
+    # or the /api/audit-logs/verify sweep reports false tampering.
+    secret: ${AUDIT_HMAC_SECRET:default-dev-audit-hmac-secret-change-in-production}

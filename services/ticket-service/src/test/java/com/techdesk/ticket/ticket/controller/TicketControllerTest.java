@@ -115,7 +115,7 @@ class TicketControllerTest {
                 false, null, 0, LocalDateTime.now(), LocalDateTime.now(),
                 List.of(), List.of()
         );
-        when(ticketService.getTicketDetail(any(), any())).thenReturn(detail);
+        when(ticketService.getTicketDetail(any(), any(), any())).thenReturn(detail);
 
         mockMvc.perform(get("/api/tickets/" + ticketId))
                 .andExpect(status().isOk())
@@ -128,7 +128,7 @@ class TicketControllerTest {
     @WithMockUser(username = "00000000-0000-0000-0000-000000000001", roles = {"IT_STAFF"})
     @DisplayName("GET /api/tickets/{id} missing → 404 Not Found")
     void getTicket_notFound_404() throws Exception {
-        when(ticketService.getTicketDetail(any(), any()))
+        when(ticketService.getTicketDetail(any(), any(), any()))
                 .thenThrow(new TicketNotFoundException(ticketId));
 
         mockMvc.perform(get("/api/tickets/" + ticketId))

@@ -56,6 +56,11 @@ public class JwtRoleAuthorizationFilter implements GlobalFilter, Ordered {
         ServerHttpRequest request = exchange.getRequest();
         String path = request.getPath().value();
 
+        // CORS preflight carries no Authorization header — let CorsWebFilter answer it.
+        if (request.getMethod() != null && "OPTIONS".equalsIgnoreCase(request.getMethod().name())) {
+            return chain.filter(exchange);
+        }
+
         // Public paths — no token required at the gateway (downstream still enforces its own rules).
         // accept-invite is deliberately unauthenticated: the invited user has no credentials yet.
         if (path.startsWith("/api/auth/") || path.startsWith("/actuator/")
@@ -83,6 +88,12 @@ public class JwtRoleAuthorizationFilter implements GlobalFilter, Ordered {
         String role = claims.get("role", String.class);
         if (role == null || role.isBlank()) {
             return reject(exchange, HttpStatus.UNAUTHORIZED, "Token is missing required role claim");
+        }
+
+        // Expose the verified subject so the downstream RateLimitGlobalFilter can key
+        // its per-user policy without re-parsing the token.
+        if (claims.getSubject() != null) {
+            exchange.getAttributes().put(RateLimitGlobalFilter.USER_ID_ATTR, claims.getSubject());
         }
 
         if (path.startsWith("/api/tenants") && !"SUPER_ADMIN".equals(role)) {

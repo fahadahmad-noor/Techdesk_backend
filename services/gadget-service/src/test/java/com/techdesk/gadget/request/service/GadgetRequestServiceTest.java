@@ -230,6 +230,52 @@ class GadgetRequestServiceTest {
         verify(requestRepository, never()).findAll(any(Pageable.class));
     }
 
+    // SECURITY (Phase 6.4 review): gadget-request object-level authorization.
+
+    @Test
+    @DisplayName("SECURITY: employee cannot READ another employee's gadget request (IDOR)")
+    void get_employeeReadingOthersRequest_throwsNotFound() {
+        UUID victim = UUID.randomUUID();
+        GadgetRequest theirs = new GadgetRequest(UUID.randomUUID(), victim, "LAPTOP", "victim's");
+        when(requestRepository.findById(theirs.getId())).thenReturn(Optional.of(theirs));
+        // current auth is `employeeId` (set in @BeforeEach), a different employee.
+
+        assertThatThrownBy(() -> service.get(theirs.getId()))
+                .isInstanceOf(com.techdesk.gadget.request.exception.GadgetRequestNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("SECURITY: employee cannot CANCEL another employee's gadget request (IDOR)")
+    void cancel_employeeCancellingOthersRequest_throwsNotFound() {
+        UUID victim = UUID.randomUUID();
+        GadgetRequest theirs = new GadgetRequest(UUID.randomUUID(), victim, "LAPTOP", "victim's");
+        when(requestRepository.findById(theirs.getId())).thenReturn(Optional.of(theirs));
+
+        assertThatThrownBy(() -> service.cancel(theirs.getId()))
+                .isInstanceOf(com.techdesk.gadget.request.exception.GadgetRequestNotFoundException.class);
+        verify(requestRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Employee CAN read their own gadget request")
+    void get_employeeReadingOwnRequest_ok() {
+        GadgetRequest own = new GadgetRequest(UUID.randomUUID(), employeeId, "LAPTOP", "mine");
+        when(requestRepository.findById(own.getId())).thenReturn(Optional.of(own));
+
+        GadgetRequestResponse res = service.get(own.getId());
+        assertThat(res.employeeId()).isEqualTo(employeeId);
+    }
+
+    @Test
+    @DisplayName("Manager CAN read any employee's gadget request")
+    void get_managerReadingAnyRequest_ok() {
+        setAuthAs(managerId, "ROLE_IT_MANAGER");
+        GadgetRequest anyReq = new GadgetRequest(UUID.randomUUID(), UUID.randomUUID(), "LAPTOP", "someone's");
+        when(requestRepository.findById(anyReq.getId())).thenReturn(Optional.of(anyReq));
+
+        assertThat(service.get(anyReq.getId())).isNotNull();
+    }
+
     // Helper methods below
 
     private void setAuthAs(UUID userId, String... roles) {
