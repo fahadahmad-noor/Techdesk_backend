@@ -295,6 +295,13 @@ public class GadgetRequestService {
 
     // Sends notification asynchronously without blocking.
     private void notifySafe(UUID recipientId, NotificationType type, String title, String message) {
+        // notification-service requires a concrete recipient (Notification.userId is NOT NULL) and
+        // has no role-broadcast support. Events without a target (e.g. "a manager should look at
+        // this") are skipped — managers see pending approvals on their dashboard instead.
+        if (recipientId == null) {
+            log.info("Skipping recipient-less notification type={} title={}", type, title);
+            return;
+        }
         try {
             notificationClient.send(new NotificationEventRequest(recipientId, null, type, title, message));
         } catch (Exception ex) {

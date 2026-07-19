@@ -58,6 +58,13 @@
             <artifactId>flyway-core</artifactId>
         </dependency>
 
+        <!-- PDF rendering for report exports (LibrePDF OpenPDF — maintained iText 4 fork) -->
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+            <version>1.3.43</version>
+        </dependency>
+
         <!-- JWT (required at runtime by techdesk-common's JwtAuthenticationFilter/JwtUtil) -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>

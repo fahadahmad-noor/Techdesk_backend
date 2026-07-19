@@ -232,6 +232,14 @@ public class TicketService {
 
         String previousStatus = ticket.getStatus();
 
+        // Stale-read guard: the client echoes the version it loaded. JPA's @Version only
+        // catches same-instant write races — a client acting on an old read must be
+        // rejected here, reusing the same 409 mapping as the JPA failure.
+        if (req.version() != null && ticket.getVersion() != req.version().intValue()) {
+            throw new org.springframework.orm.ObjectOptimisticLockingFailureException(
+                    com.techdesk.ticket.ticket.entity.Ticket.class, ticketId);
+        }
+
         // Validate the transition before touching the entity
         statusMachine.validate(previousStatus, req.newStatus(), callerRole);
 
