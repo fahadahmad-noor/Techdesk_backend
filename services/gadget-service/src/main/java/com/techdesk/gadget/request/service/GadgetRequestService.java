@@ -84,7 +84,7 @@ public class GadgetRequestService {
             String oldStatus = request.moveTo("PENDING_MANAGER_APPROVAL");
             request = requestRepository.save(request);
             audit("GADGET_REQUEST_PENDING_APPROVAL", request, oldStatus, request.getStatus());
-            notifySafe(null, NotificationType.GENERAL,
+            notifyRoleSafe("IT_MANAGER", NotificationType.GENERAL,
                     "New gadget request awaiting approval",
                     "A " + dto.gadgetType() + " request requires IT Manager approval.");
             log.info("Gadget request {} awaiting manager approval", request.getId());
@@ -294,10 +294,16 @@ public class GadgetRequestService {
     }
 
     // Sends notification asynchronously without blocking.
+    // Broadcasts to every active user with the given role (e.g. all IT managers).
+    private void notifyRoleSafe(String role, NotificationType type, String title, String message) {
+        try {
+            notificationClient.send(NotificationEventRequest.broadcast(role, type, title, message));
+        } catch (Exception ex) {
+            log.warn("Failed to broadcast notification role={} title={}: {}", role, title, ex.getMessage());
+        }
+    }
+
     private void notifySafe(UUID recipientId, NotificationType type, String title, String message) {
-        // notification-service requires a concrete recipient (Notification.userId is NOT NULL) and
-        // has no role-broadcast support. Events without a target (e.g. "a manager should look at
-        // this") are skipped — managers see pending approvals on their dashboard instead.
         if (recipientId == null) {
             log.info("Skipping recipient-less notification type={} title={}", type, title);
             return;

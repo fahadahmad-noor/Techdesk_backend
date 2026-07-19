@@ -201,11 +201,12 @@ public class TenantService {
         }
 
         String sql = String.format(
-            "INSERT INTO \"%s\".users (id, email, password_hash, first_name, last_name, role, role_id, status) " +
+            "INSERT INTO \"%s\".users (id, email, password_hash, first_name, last_name, role, role_id, status, must_change_password) " +
             // ACTIVE, not INVITED: the welcome email delivers a temporary password directly,
             // so the admin must be able to log in with it. INVITED is reserved for the
             // accept-invite token flow (user-service), where no password exists yet.
-            "VALUES (?, ?, ?, ?, ?, 'COMPANY_ADMIN', ?, 'ACTIVE')",
+            // must_change_password forces a new password on the admin's first login.
+            "VALUES (?, ?, ?, ?, ?, 'COMPANY_ADMIN', ?, 'ACTIVE', true)",
             schemaName
         );
 

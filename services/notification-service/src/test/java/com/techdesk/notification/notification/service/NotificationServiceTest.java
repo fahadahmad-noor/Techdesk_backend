@@ -6,6 +6,7 @@ import com.techdesk.notification.notification.dto.response.NotificationResponse;
 import com.techdesk.notification.notification.entity.Notification;
 import com.techdesk.notification.notification.exception.NotificationNotFoundException;
 import com.techdesk.notification.notification.repository.NotificationRepository;
+import com.techdesk.notification.notification.repository.NotificationUserRepository;
 import com.techdesk.notification.notification.sse.SseNotificationRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,8 @@ class NotificationServiceTest {
     @Mock
     private NotificationRepository repository;
     @Mock
+    private NotificationUserRepository userRepository;
+    @Mock
     private EmailService emailService;
     @Mock
     private SseNotificationRegistry sseRegistry;
@@ -40,7 +43,7 @@ class NotificationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new NotificationService(repository, emailService, sseRegistry);
+        service = new NotificationService(repository, userRepository, emailService, sseRegistry);
     }
 
     @Test

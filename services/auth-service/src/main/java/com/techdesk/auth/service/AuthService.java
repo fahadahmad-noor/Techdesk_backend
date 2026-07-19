@@ -127,7 +127,36 @@ public class AuthService {
         tokenService.saveRefreshToken(user.getId(), tenantId, role, jti);
 
         log.info("User {} logged in successfully", user.getEmail());
-        return new TokenResponse(accessToken, refreshToken);
+        return new TokenResponse(accessToken, refreshToken, user.isMustChangePassword());
+    }
+
+    // Self-service password change, verified with the current password (works pre-JWT on
+    // the forced first-login flow). Clears the must_change_password provisioning flag.
+    public MessageResponse changePassword(ChangePasswordRequest request) {
+        String email = request.getEmail().toLowerCase().trim();
+
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(email, request.getCurrentPassword()));
+        } catch (AuthenticationException ex) {
+            throw new BadCredentialsException("Invalid credentials");
+        }
+
+        SuperAdmin superAdmin = superAdminRepository.findByEmail(email).orElse(null);
+        if (superAdmin != null) {
+            superAdmin.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+            superAdminRepository.save(superAdmin);
+            log.info("Super admin {} changed password", email);
+            return new MessageResponse("Password changed successfully", true);
+        }
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new UserNotFoundException("User not found: " + email));
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        user.setMustChangePassword(false);
+        userRepository.save(user);
+        log.info("User {} changed password", email);
+        return new MessageResponse("Password changed successfully", true);
     }
 
     // A wrong password (or unknown user, hidden as bad credentials by the provider) is brute-force
