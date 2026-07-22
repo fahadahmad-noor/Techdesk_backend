@@ -19,7 +19,7 @@ jobs:
           distribution: 'temurin'
           cache: maven
       - name: Run Backend Unit Tests
-        run: mvn test -DskipITs -Dtest=*Test
+        run: mvn test -DskipITs -DfailIfNoTests=false
 
   backend-build:
     name: Backend Multi-Module Build
@@ -33,7 +33,7 @@ jobs:
           distribution: 'temurin'
           cache: maven
       - name: Package Backend Microservices
-        run: mvn clean package -DskipTests
+        run: mvn clean install -DskipTests
 
   frontend-lint-build:
     name: Frontend Build
