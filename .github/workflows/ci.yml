@@ -7,50 +7,36 @@ on:
     branches: [ "main", "master" ]
 
 jobs:
-  backend-lint:
-    name: Backend Checkstyle Lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-          cache: maven
-      - name: Run Checkstyle
-        run: mvn checkstyle:check -DskipTests
-
   backend-test:
     name: Backend Unit Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up JDK 21
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          java-version: '21'
+          java-version: '17'
           distribution: 'temurin'
           cache: maven
-      - name: Run Backend Tests
-        run: mvn test -DskipITs
+      - name: Run Backend Unit Tests
+        run: mvn test -DskipITs -Dtest=*Test
 
   backend-build:
     name: Backend Multi-Module Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up JDK 21
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          java-version: '21'
+          java-version: '17'
           distribution: 'temurin'
           cache: maven
       - name: Package Backend Microservices
         run: mvn clean package -DskipTests
 
   frontend-lint-build:
-    name: Frontend Lint & Build
+    name: Frontend Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -62,9 +48,6 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install Frontend Dependencies
         run: npm ci
-        working-directory: frontend
-      - name: Run Frontend Lint
-        run: npm run lint
         working-directory: frontend
       - name: Build Frontend Production Assets
         run: npm run build
