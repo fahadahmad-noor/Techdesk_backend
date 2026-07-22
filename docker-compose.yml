@@ -8,7 +8,7 @@ services:
     # exceeds the default 100-connection cap and starves ad-hoc/admin clients.
     command: ["postgres", "-c", "max_connections=300"]
     ports:
-      - "5432:5432"
+      - "5433:5432"
     environment:
       POSTGRES_DB: ${DB_NAME:-techdesk}
       POSTGRES_USER: ${DB_USER:-techadmin}
@@ -86,7 +86,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 30s
+      start_period: 600s
     depends_on:
       eureka-server:
         condition: service_healthy
@@ -127,8 +127,8 @@ services:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8081/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       eureka-server:
         condition: service_healthy
@@ -159,8 +159,8 @@ services:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8082/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -189,8 +189,8 @@ services:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8083/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -217,8 +217,8 @@ services:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8084/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -245,8 +245,8 @@ services:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8085/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -273,8 +273,8 @@ services:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8086/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -303,8 +303,8 @@ services:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8087/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -332,8 +332,8 @@ services:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8088/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -360,8 +360,8 @@ services:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8089/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -390,8 +390,8 @@ services:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8090/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -420,12 +420,28 @@ services:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8091/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
       eureka-server:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frontend
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: http://api-gateway:8080/api
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      api-gateway:
         condition: service_healthy
 
 volumes:

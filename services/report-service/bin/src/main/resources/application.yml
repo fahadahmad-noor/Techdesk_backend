@@ -1,0 +1,61 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: report-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:techdesk}
+    username: ${DB_USER:techadmin}
+    password: ${DB_PASSWORD:techsecurepassword}
+  jpa:
+    hibernate:
+      # Flyway manages the schema — Hibernate must never touch DDL.
+      ddl-auto: none
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        multiTenancy: SCHEMA
+  data:
+    jpa:
+      repositories:
+        bootstrap-mode: lazy
+  flyway:
+    enabled: true
+    # Only the public schema is migrated on startup; tenant migrations (V27-V29) are
+    # applied per-schema by tenant-service at provisioning time.
+    locations: classpath:db/migration/public
+  task:
+    execution:
+      pool:
+        # Thread pool backing @Async report jobs.
+        core-size: 4
+        max-size: 8
+        queue-capacity: 50
+
+jwt:
+  secret: ${JWT_SECRET:default-dev-secret-change-in-production}
+
+report:
+  async:
+    # A report whose synchronous computation exceeds this many seconds is handed off to a
+    # background job and the endpoint returns 202 + jobId (challenge task).
+    timeout-seconds: 3
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.techdesk.report: INFO

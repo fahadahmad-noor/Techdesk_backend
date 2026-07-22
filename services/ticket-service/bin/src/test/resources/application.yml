@@ -17,6 +17,10 @@ spring:
 jwt:
   secret: test-secret-key-minimum-32-characters-long
 
+audit:
+  hmac:
+    secret: test-audit-hmac-secret
+
 eureka:
   client:
     enabled: false

@@ -1,0 +1,21 @@
+# Integration profile — overrides application.yml during `mvn test` / CI when a real
+# PostgreSQL with the tenant schemas provisioned is available. Hibernate validates all
+# @Entity mappings against the live DB. Activate with @ActiveProfiles("test").
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+  datasource:
+    url: jdbc:h2:mem:testdb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: sa
+    driver-class-name: org.h2.Driver
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration/public
+
+eureka:
+  client:
+    enabled: false

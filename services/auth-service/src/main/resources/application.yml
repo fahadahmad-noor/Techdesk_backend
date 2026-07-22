@@ -80,7 +80,12 @@ management:
   endpoints:
     web:
       exposure:
-        include: health    # metrics and info are not public — protect with network ACL in production
+        # prometheus exposed for internal Prometheus scraping — not internet-reachable (docker network only)
+        include: health,prometheus
   endpoint:
     health:
       show-details: when-authorized
+  metrics:
+    export:
+      prometheus:
+        enabled: true
