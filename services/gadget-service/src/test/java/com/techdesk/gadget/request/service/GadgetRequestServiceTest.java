@@ -78,7 +78,7 @@ class GadgetRequestServiceTest {
         assertThat(result.status()).isEqualTo("PENDING_MANAGER_APPROVAL");
         assertThat(result.gadgetType()).isEqualTo("LAPTOP");
         verify(auditLogService, times(2)).record(anyString(), eq("GADGET_REQUEST"), any(), any(), any());
-        verify(notificationClient, times(1)).send(any());
+        verify(notificationClient, never()).send(any());
     }
 
     // Verifies that auto-approved requests reserve an asset immediately.

@@ -19,7 +19,7 @@ jobs:
           distribution: 'temurin'
           cache: maven
       - name: Run Backend Unit Tests
-        run: mvn test -DskipITs -DfailIfNoTests=false
+        run: mvn test -DskipITs -Dsurefire.failIfNoSpecifiedTests=false
 
   backend-build:
     name: Backend Multi-Module Build
