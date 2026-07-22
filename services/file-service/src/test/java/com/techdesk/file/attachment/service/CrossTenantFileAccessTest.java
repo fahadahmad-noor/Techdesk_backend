@@ -24,6 +24,8 @@ import org.springframework.test.context.ActiveProfiles;
 import java.util.List;
 import java.util.UUID;
 
+import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
+
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -33,6 +35,7 @@ import static org.mockito.Mockito.when;
 // Proves both the schema isolation guarantee and the explicit FileAccessGuard fire distinctly.
 @SpringBootTest(properties = "audit.hmac.secret=test-audit-hmac-secret")
 @ActiveProfiles("test")
+@DisabledIfSystemProperty(named = "skipITs", matches = "true")
 class CrossTenantFileAccessTest {
 
     @Autowired FileService fileService;

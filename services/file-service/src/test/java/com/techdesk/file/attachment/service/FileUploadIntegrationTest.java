@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -36,6 +37,7 @@ import static org.mockito.Mockito.when;
 // Integration test verifying the upload → persist → download lifecycle end-to-end.
 @SpringBootTest(properties = "audit.hmac.secret=test-audit-hmac-secret")
 @ActiveProfiles("test")
+@DisabledIfSystemProperty(named = "skipITs", matches = "true")
 class FileUploadIntegrationTest {
 
     // Captures published audit events synchronously (the async writer persists them in prod).

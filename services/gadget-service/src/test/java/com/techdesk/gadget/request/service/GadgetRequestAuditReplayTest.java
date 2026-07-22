@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -46,6 +47,7 @@ import static org.mockito.Mockito.when;
  */
 @SpringBootTest(properties = "audit.hmac.secret=test-audit-hmac-secret")
 @ActiveProfiles("test")
+@DisabledIfSystemProperty(named = "skipITs", matches = "true")
 class GadgetRequestAuditReplayTest {
 
     // Collects the published audit timeline synchronously (a plain @EventListener runs on the

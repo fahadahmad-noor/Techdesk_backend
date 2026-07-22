@@ -20,11 +20,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Integration test proving that concurrent status updates on the same ticket */
 @SpringBootTest
 @ActiveProfiles("test")
+@DisabledIfSystemProperty(named = "skipITs", matches = "true")
 class TicketOptimisticLockTest {
 
     private static final String TEST_SCHEMA = "tenant_test";
