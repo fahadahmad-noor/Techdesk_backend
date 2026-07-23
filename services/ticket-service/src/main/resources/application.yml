@@ -26,6 +26,11 @@ spring:
 jwt:
   secret: ${JWT_SECRET:default-dev-secret-change-in-production}
 
+groq:
+  api-key: ${GROQ_API_KEY:}
+  model: ${GROQ_MODEL:llama-3.3-70b-versatile}
+  max-tokens: ${GROQ_MAX_TOKENS:256}
+
 audit:
   hmac:
     # MUST match AUDIT_HMAC_SECRET across every audit-writing service AND audit-service,

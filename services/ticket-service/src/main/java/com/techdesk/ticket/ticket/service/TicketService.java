@@ -101,9 +101,12 @@ public class TicketService {
         var category = categoryRepository.findById(req.categoryId())
                 .orElseThrow(() -> new CategoryNotFoundException(req.categoryId()));
 
-        // Priority engine is read-only
-        var preview  = priorityEngine.evaluate(req.categoryId(), req.description(), req.reporterDept());
+        // Priority engine: try AI triage first, fall back to keyword rules.
+        // The 4-arg overload passes the title for richer AI context.
+        var preview  = priorityEngine.evaluate(req.categoryId(), req.title(), req.description(), req.reporterDept());
         String priority = preview.predictedPriority();
+        // Capture AI reasoning (if any) for the audit trail — Option A: store, not discard.
+        String priorityReason = preview.defaultReason() != null ? preview.defaultReason() : "rule-engine";
 
         var ticket = new Ticket(
                 UUID.randomUUID(),
@@ -120,9 +123,10 @@ public class TicketService {
 
         var saved = ticketRepository.save(ticket);
 
-        // Audit log
+        // Audit log — include AI triage source and reasoning for traceability.
         writeLog(saved, null, reporterId, "CREATED",
-                String.format("{\"priority\":\"%s\",\"source\":\"engine\"}", priority));
+                String.format("{\"priority\":\"%s\",\"source\":\"%s\"}", priority,
+                        priorityReason.replace("\"", "'")));
 
         // Central signed audit trail (async, HMAC-signed → public.audit_logs)
         auditEventPublisher.publish("TICKET_CREATED", AUDIT_ENTITY_TICKET, saved.getId(),
