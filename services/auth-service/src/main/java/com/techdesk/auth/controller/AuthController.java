@@ -24,6 +24,12 @@ public class AuthController {
         return ResponseEntity.ok(authService.login(request));
     }
 
+    @PostMapping("/change-temp-password")
+    public ResponseEntity<TokenResponse> changeTempPassword(
+            @Valid @RequestBody ChangeTempPasswordRequest request) {
+        return ResponseEntity.ok(authService.changeTempPassword(request));
+    }
+
     @PostMapping("/refresh-token")
     public ResponseEntity<TokenResponse> refreshToken(
             @Valid @RequestBody RefreshTokenRequest request) {

@@ -35,9 +35,14 @@ public class TenantInterceptor implements HandlerInterceptor {
             // Try direct schema name match first (e.g. "tenant_acme_corp" from JWT)
             Optional<Tenant> tenantOpt = tenantRepository.findBySchemaName(tenantIdentifier);
 
-            // Fall back: convert subdomain slug "company-a" → "tenant_company_a"
+            // Try tenant display name match (e.g. "acme" or "Tech Desk")
             if (tenantOpt.isEmpty()) {
-                String derived = "tenant_" + tenantIdentifier.toLowerCase().replace("-", "_");
+                tenantOpt = tenantRepository.findByName(tenantIdentifier);
+            }
+
+            // Fall back: convert subdomain slug "company-a" / "tech-desk" → "tenant_company_a" / "tenant_tech_desk"
+            if (tenantOpt.isEmpty()) {
+                String derived = "tenant_" + tenantIdentifier.toLowerCase().trim().replace("-", "_").replace(" ", "_");
                 tenantOpt = tenantRepository.findBySchemaName(derived);
             }
 

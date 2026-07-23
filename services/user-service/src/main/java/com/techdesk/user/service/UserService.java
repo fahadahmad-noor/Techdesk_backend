@@ -95,6 +95,7 @@ public class UserService {
                 dept
         );
 
+        user.setMustChangePassword(true);
         var saved = userRepository.save(user);
         log.info("Created user id={} email={}", saved.getId(), saved.getEmail());
         return UserResponse.from(saved);

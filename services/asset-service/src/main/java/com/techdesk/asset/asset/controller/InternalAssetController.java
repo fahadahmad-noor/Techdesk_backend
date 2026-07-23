@@ -4,7 +4,6 @@ import com.techdesk.asset.asset.dto.internal.AssetAvailabilityResponse;
 import com.techdesk.asset.asset.dto.internal.ReserveAssetRequest;
 import com.techdesk.asset.asset.dto.response.AssetResponse;
 import com.techdesk.asset.asset.service.AssetService;
-import com.techdesk.common.security.RequiresPermission;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -25,13 +24,11 @@ public class InternalAssetController {
     }
 
     @GetMapping("/availability")
-    @RequiresPermission("ASSET_READ")
     public ResponseEntity<AssetAvailabilityResponse> availability(@RequestParam String category) {
         return ResponseEntity.ok(assetService.checkAvailability(category));
     }
 
     @PostMapping("/{id}/reserve")
-    @RequiresPermission("ASSET_ASSIGN")
     public ResponseEntity<AssetResponse> reserve(@PathVariable UUID id,
                                                  @Valid @RequestBody ReserveAssetRequest req) {
         return ResponseEntity.ok(assetService.reserve(id, req.employeeId(), currentUserId()));
@@ -39,10 +36,17 @@ public class InternalAssetController {
 
     private UUID currentUserId() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getPrincipal() == null) {
+            return null;
+        }
         Object principal = auth.getPrincipal();
         String userId = (principal instanceof org.springframework.security.core.userdetails.UserDetails user)
                 ? user.getUsername()
                 : principal.toString();
-        return UUID.fromString(userId);
+        try {
+            return UUID.fromString(userId);
+        } catch (Exception ex) {
+            return null;
+        }
     }
 }

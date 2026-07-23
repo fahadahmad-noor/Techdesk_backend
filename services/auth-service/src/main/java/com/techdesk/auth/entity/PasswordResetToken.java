@@ -13,6 +13,7 @@ public class PasswordResetToken {
 
     private String userId;
     private String email;
+    private String tenantSchema;
     private boolean used;
 
     @TimeToLive
@@ -28,6 +29,9 @@ public class PasswordResetToken {
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
+
+    public String getTenantSchema() { return tenantSchema; }
+    public void setTenantSchema(String tenantSchema) { this.tenantSchema = tenantSchema; }
 
     public boolean isUsed() { return used; }
     public void setUsed(boolean used) { this.used = used; }
