@@ -5,15 +5,14 @@ import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 
-// Request body for updating an asset with optional fields.
+// Request body for updating an asset with optional fields. Category is validated against
+// the tenant's configurable asset_categories list in AssetService, not a hardcoded pattern.
 public record UpdateAssetRequest(
 
         @Size(max = 100, message = "Name must not exceed 100 characters")
         String name,
 
-        @Pattern(
-                regexp = "LAPTOP|MONITOR|KEYBOARD|MOUSE|HEADPHONES|PRINTER|ROUTER|OTHER",
-                message = "Category must be a valid asset category")
+        @Size(max = 50, message = "Category must not exceed 50 characters")
         String category,
 
         @Pattern(

@@ -42,8 +42,9 @@ public class AssetController {
     public ResponseEntity<Page<AssetResponse>> list(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String category,
+            @RequestParam(required = false) String search,
             @PageableDefault(size = 20, sort = "createdAt") Pageable pageable) {
-        return ResponseEntity.ok(assetService.list(status, category, pageable));
+        return ResponseEntity.ok(assetService.list(status, category, search, pageable));
     }
 
     // Assets currently assigned to the authenticated user.

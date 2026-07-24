@@ -5,8 +5,8 @@ package com.techdesk.ticket.ai.exception;
  *
  * <p>Thrown by {@code GroqLlamaClient} on:
  * <ul>
- *   <li>Connection timeout (> 3 s)</li>
- *   <li>Read timeout (> 10 s)</li>
+ *   <li>Connection timeout (> 1 s)</li>
+ *   <li>Request timeout (> 5 s)</li>
  *   <li>HTTP 429 Rate Limit</li>
  *   <li>HTTP 4xx / 5xx errors</li>
  *   <li>Network I/O failure</li>

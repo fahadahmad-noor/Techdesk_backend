@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
 import java.util.UUID;
 
 // REST API for file upload and download.
@@ -34,6 +35,16 @@ public class FileController {
             @RequestParam("parentId") UUID parentId) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(fileService.upload(file, parentType, parentId));
+    }
+
+    // Lists every attachment on a ticket/gadget request — was previously missing entirely
+    // (only upload/download existed), even though the repository already supported this query.
+    @GetMapping
+    @RequiresPermission("FILE_READ")
+    public ResponseEntity<List<com.techdesk.file.attachment.dto.response.FileMetadataResponse>> list(
+            @RequestParam String parentType,
+            @RequestParam UUID parentId) {
+        return ResponseEntity.ok(fileService.listByParent(parentType, parentId));
     }
 
     @GetMapping("/{id}")

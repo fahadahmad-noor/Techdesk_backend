@@ -71,4 +71,12 @@ public class GadgetRequestController {
     public ResponseEntity<GadgetRequestResponse> cancel(@PathVariable UUID id) {
         return ResponseEntity.ok(gadgetRequestService.cancel(id));
     }
+
+    // Manually re-checks asset availability for a request stuck in IN_PROCUREMENT — lets IT
+    // staff/managers fulfil it as soon as stock arrives instead of waiting for the nightly sweep.
+    @PatchMapping("/{id}/retry-procurement")
+    @RequiresPermission("GADGET_REQUEST_APPROVE")
+    public ResponseEntity<GadgetRequestResponse> retryProcurement(@PathVariable UUID id) {
+        return ResponseEntity.ok(gadgetRequestService.retryProcurement(id));
+    }
 }

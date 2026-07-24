@@ -4,11 +4,12 @@ TechDesk is a multi-tenant IT Service Management (ITSM) platform built as a set 
 microservices. Each tenant (company) gets a dedicated PostgreSQL schema, enforced at the Hibernate
 connection level, so ticketing, asset, and user data never cross tenant boundaries.
 
-This repository is under active development against a phased internal roadmap
-(`Resourcess/roadmap_text.txt`). **Weeks 1–2 of that roadmap (infrastructure, auth, tenant
-onboarding, RBAC, and the ticket engine) are implemented and verified.** Weeks 3–4 (assets, gadget
-requests, notifications, SLA, reporting, and audit services) exist only as empty service
-skeletons with their database schemas pre-created — no business logic yet.
+This repository tracks a phased internal roadmap (`Resourcess/roadmap_text.txt`). **All four weeks
+of that roadmap are implemented** — infrastructure, auth, tenant onboarding, RBAC, the ticket
+engine, asset management, gadget request workflow, file service, notifications (email + SSE push),
+SLA engine, reporting, audit service, and security hardening (Phase 6.4) are complete, along with
+the full React frontend for all five roles (Phase "Mega Frontend"). Development is currently at
+**Phase 6.6**.
 
 ## Architecture
 
@@ -16,14 +17,20 @@ skeletons with their database schemas pre-created — no business logic yet.
                          ┌──────────────────┐
                          │   API Gateway     │  :8080
                          │ (JWT verification,│
-                         │  tenant routing)  │
+                         │  tenant routing,  │
+                         │  rate limiting)   │
                          └────────┬──────────┘
                                   │
-        ┌───────────────┬────────┼────────┬───────────────┐
-        ▼               ▼        ▼        ▼               ▼
-  auth-service   tenant-service  ticket-service  user-service   ...
-        │               │        │        │               │
-        └───────────────┴────────┴────────┴───────────────┘
+   ┌──────────┬──────────┬───────┼───────┬──────────┬──────────┬──────────┐
+   ▼          ▼          ▼       ▼       ▼          ▼          ▼          ▼
+ auth      tenant      user   ticket   asset      gadget      file   notification
+service    service   service  service  service    service   service    service
+   │          │          │       │       │          │          │          │
+   └──────────┴──────────┴───────┴───────┴──────────┴──────────┴──────────┘
+                                  │
+                    ┌─────────────┼─────────────┐
+                    ▼             ▼             ▼
+                sla-service  report-service  audit-service
                                   │
                          ┌────────▼─────────┐
                          │   PostgreSQL 15   │
@@ -31,8 +38,8 @@ skeletons with their database schemas pre-created — no business logic yet.
                          └───────────────────┘
 
   eureka-server (:8761) — service discovery for all of the above
-  redis          — refresh-token storage
-  mailhog (:8025) — local SMTP capture for onboarding/invite emails
+  redis          — refresh-token storage, rate limiting
+  mailhog (:8025) — local SMTP capture for onboarding/invite/notification emails
 ```
 
 ### Service modules
@@ -40,13 +47,19 @@ skeletons with their database schemas pre-created — no business logic yet.
 | Service | Responsibility | Status |
 |---|---|---|
 | `eureka-server` | Service discovery | Implemented |
-| `api-gateway` | Routing, tenant resolution (subdomain + verified JWT fallback), gateway-level RBAC | Implemented |
-| `auth-service` | Login/refresh/logout, password reset, JWT issuance, replay-attack detection | Implemented |
+| `api-gateway` | Routing, tenant resolution (subdomain + verified JWT fallback), gateway-level RBAC, rate limiting, CORS, security headers | Implemented |
+| `auth-service` | Login/refresh/logout, password reset, JWT issuance, refresh-token rotation with replay-attack detection, account lockout | Implemented |
 | `tenant-service` | Tenant onboarding, dynamic schema provisioning, Flyway migration per tenant | Implemented |
 | `user-service` | User/role/department management, RBAC permission evaluation, invite-acceptance flow | Implemented |
 | `ticket-service` | Ticket CRUD, status state machine, priority engine, auto-assignment engine | Implemented |
-| `asset-service`, `gadget-service`, `file-service`, `notification-service`, `sla-service`, `report-service`, `audit-service` | Roadmap Weeks 3–4 | Schema only — no business logic |
-| `techdesk-common` | Shared multi-tenancy (Hibernate SPI), JWT parsing, exception handling, permission SPI | Implemented |
+| `asset-service` | Asset CRUD, assign/return with history, warranty-expiry alerts | Implemented |
+| `gadget-service` | Gadget request approval workflow | Implemented |
+| `file-service` | Ticket/gadget attachment upload & download | Implemented |
+| `notification-service` | Email + real-time SSE push notifications | Implemented |
+| `sla-service` | SLA policies, business-hours-aware breach detection, escalation | Implemented |
+| `report-service` | 5 report types, async job pattern for long-running queries | Implemented |
+| `audit-service` | Immutable, HMAC-signed audit trail | Implemented |
+| `techdesk-common` | Shared multi-tenancy (Hibernate SPI), JWT parsing, exception handling, permission SPI, shared audit pipeline | Implemented |
 
 ### Multi-tenancy model
 
@@ -69,6 +82,21 @@ programmatic Flyway run. Three cooperating mechanisms enforce isolation on every
   permission set (role grants with per-user overrides) before the method executes.
 - **Database**: PostgreSQL row-level security policies on tenant-scoped tables.
 
+### Security hardening (Phase 6.4)
+
+Gateway-level rate limiting (Redis-backed, per-user and per-IP), CORS restricted by tenant domain
+pattern, security headers/CSP, request size limits, and auth account lockout after repeated failed
+logins. A self-authored `SECURITY_REVIEW.md` documents 5 OWASP-class vulnerabilities found and
+fixed, each with a failing test, the fix, and a passing test (including two IDOR/BOLA findings on
+cross-employee ticket and gadget-request access).
+
+### Audit trail (Phase 6.3)
+
+Event-driven, tamper-evident audit log shared via `techdesk-common`'s `audit` package. Every
+write-relevant action across services publishes an `AuditEvent`; the audit-service persists it with
+an HMAC-SHA256 signature and exposes a verify endpoint to detect tampering. A DB trigger enforces
+immutability (no `UPDATE`/`DELETE` on audit rows).
+
 ## Tech stack
 
 | Layer | Technology |
@@ -78,7 +106,8 @@ programmatic Flyway run. Three cooperating mechanisms enforce isolation on every
 | Database | PostgreSQL 15, Hibernate 6, Spring Data JPA, Flyway |
 | Auth | JWT (HMAC-signed), Spring Security, BCrypt (cost factor 12) |
 | Infrastructure | Docker Compose, Redis, MailHog (local SMTP capture) |
-| Testing | JUnit 5, Mockito, AssertJ |
+| Frontend | React 18, TypeScript, Vite, Tailwind CSS, React Query, React Router |
+| Testing | JUnit 5, Mockito, AssertJ, Vitest/RTL (frontend) |
 
 ## Local development setup
 
@@ -122,7 +151,7 @@ docker compose up -d --build
 |---|---|
 | Eureka registry | http://localhost:8761 |
 | API Gateway | http://localhost:8080 |
-| MailHog (view onboarding/invite emails) | http://localhost:8025 |
+| MailHog (view onboarding/invite/notification emails) | http://localhost:8025 |
 
 Check every container is healthy:
 
@@ -143,9 +172,10 @@ plain `mvn test` run without that environment.
 
 ## Roadmap
 
-Implementation tracks `Resourcess/roadmap_text.txt`. Weeks 3–4 (asset management, gadget request
-workflow, file service, notifications, SLA engine, reporting, audit service, security hardening,
-CI/CD) are not yet implemented beyond their database schemas.
+Implementation tracks `Resourcess/roadmap_text.txt`. All Week 1–4 items (infrastructure, auth,
+tenant onboarding, RBAC, ticket engine, asset management, gadget request workflow, file service,
+notifications, SLA engine, reporting, audit service, security hardening) are implemented. The
+frontend (all five role portals) is complete. Current work is tracked under Phase 6.6 onward.
 
 ---
 Internal project — Adept Tech Solutions.

@@ -33,7 +33,14 @@ public class RoleBasedPermissionEvaluator implements PermissionEvaluator {
                                     "TICKET_REASSIGN", "TICKET_COMMENT", "TICKET_COMMENT_INTERNAL"),
             "IT_STAFF",      Set.of("TICKET_CREATE", "TICKET_VIEW_ALL", "TICKET_UPDATE_STATUS",
                                     "TICKET_COMMENT", "TICKET_COMMENT_INTERNAL"),
-            "EMPLOYEE",      Set.of("TICKET_CREATE", "TICKET_VIEW_OWN", "TICKET_COMMENT"),
+            // TICKET_UPDATE_STATUS is required here even though EMPLOYEE is otherwise read/comment-
+            // only: TicketStatusMachine.java explicitly allows EMPLOYEE to transition RESOLVED ->
+            // CLOSED (confirm the fix) and RESOLVED -> REOPENED (reject it) — the documented ticket
+            // lifecycle depends on the reporter being able to do this themselves. Without this grant
+            // the permission check blocks the call before the state machine (which already restricts
+            // employees to just those two transitions) is ever consulted — no employee could ever
+            // close or reopen their own ticket. Found by the demo-tenant seed script hitting a 403.
+            "EMPLOYEE",      Set.of("TICKET_CREATE", "TICKET_VIEW_OWN", "TICKET_COMMENT", "TICKET_UPDATE_STATUS"),
             "AUDITOR",       Set.of("TICKET_VIEW_ALL")
     );
 

@@ -3,6 +3,10 @@ target/
 **/target/
 *.releaseBackup
 
+# Eclipse/VSCode Java build-output (accidentally committed once for ticket-service — see git history)
+bin/
+**/bin/
+
 # IDEs and Editors
 .idea/
 *.iml

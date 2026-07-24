@@ -115,6 +115,16 @@ public class FileService {
                 .orElseThrow(() -> new FileNotFoundException(fileId));
     }
 
+    // Lists every attachment on a ticket/gadget request. One parent-level access check covers
+    // the whole list (all rows share the same parentType/parentId), rather than one per file.
+    @Transactional(readOnly = true)
+    public java.util.List<FileMetadataResponse> listByParent(String parentType, UUID parentId) {
+        accessGuard.assertCanReadParent(parentType, parentId, currentUserId());
+        return attachmentRepository.findByParentTypeAndParentId(parentType, parentId).stream()
+                .map(FileMetadataResponse::from)
+                .toList();
+    }
+
     // Verifies parent entity exists in this tenant's context — 404 if not.
     private void validateParentExists(String parentType, UUID parentId) {
         try {

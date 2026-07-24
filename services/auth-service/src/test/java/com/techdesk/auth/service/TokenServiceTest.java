@@ -50,17 +50,19 @@ class TokenServiceTest {
     private static final UUID   USER_ID    = UUID.randomUUID();
     private static final String TENANT_ID  = "tenant_test";
     private static final String ROLE       = "EMPLOYEE";
+    private static final String EMAIL      = "test@techdesk.io";
 
     @BeforeEach
     void setUpJwtUtil() {
         lenient().when(jwtUtil.extractJti(RAW_TOKEN)).thenReturn(JTI);
         lenient().when(jwtUtil.extractUserId(RAW_TOKEN)).thenReturn(USER_ID);
+        lenient().when(jwtUtil.extractEmail(RAW_TOKEN)).thenReturn(EMAIL);
         lenient().when(jwtUtil.extractTenantId(RAW_TOKEN)).thenReturn(TENANT_ID);
         lenient().when(jwtUtil.extractRole(RAW_TOKEN)).thenReturn(ROLE);
         lenient().when(jwtUtil.extractType(RAW_TOKEN)).thenReturn("refresh");
-        lenient().when(jwtUtil.generateAccessToken(any(), anyString(), anyString(), any()))
+        lenient().when(jwtUtil.generateAccessToken(any(), anyString(), anyString(), anyString(), any()))
                 .thenReturn("new.access.token");
-        lenient().when(jwtUtil.generateRefreshToken(any(), anyString(), anyString(), anyString()))
+        lenient().when(jwtUtil.generateRefreshToken(any(), anyString(), anyString(), anyString(), anyString()))
                 .thenReturn("new.refresh.token");
     }
 

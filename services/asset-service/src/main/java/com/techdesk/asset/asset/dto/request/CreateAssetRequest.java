@@ -1,12 +1,13 @@
 package com.techdesk.asset.asset.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 
-// Request body for creating a new asset.
+// Request body for creating a new asset. Category is free text here — it's validated
+// against the tenant's configurable asset_categories list in AssetService, not a
+// hardcoded pattern, so admins can add their own categories without a code change.
 public record CreateAssetRequest(
 
         @NotBlank(message = "Asset tag must not be blank")
@@ -18,9 +19,7 @@ public record CreateAssetRequest(
         String name,
 
         @NotBlank(message = "Category is required")
-        @Pattern(
-                regexp = "LAPTOP|MONITOR|KEYBOARD|MOUSE|HEADPHONES|PRINTER|ROUTER|OTHER",
-                message = "Category must be one of: LAPTOP, MONITOR, KEYBOARD, MOUSE, HEADPHONES, PRINTER, ROUTER, OTHER")
+        @Size(max = 50, message = "Category must not exceed 50 characters")
         String category,
 
         LocalDate purchaseDate,

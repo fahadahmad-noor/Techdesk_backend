@@ -40,15 +40,18 @@ public class AssetService {
     private final AssetAssignmentHistoryRepository historyRepository;
     private final AssetUserRepository userRepository;
     private final AuditLogService auditLogService;
+    private final AssetCategoryService categoryService;
 
     public AssetService(AssetRepository assetRepository,
                         AssetAssignmentHistoryRepository historyRepository,
                         AssetUserRepository userRepository,
-                        AuditLogService auditLogService) {
+                        AuditLogService auditLogService,
+                        AssetCategoryService categoryService) {
         this.assetRepository = assetRepository;
         this.historyRepository = historyRepository;
         this.userRepository = userRepository;
         this.auditLogService = auditLogService;
+        this.categoryService = categoryService;
     }
 
     // Create — duplicate-tag guard (G1)
@@ -57,6 +60,7 @@ public class AssetService {
         if (assetRepository.existsByAssetTag(req.assetTag())) {
             throw new AssetConflictException(req.assetTag());
         }
+        categoryService.assertActiveCategory(req.category());
 
         Asset asset = new Asset(
                 UUID.randomUUID(),
@@ -85,6 +89,9 @@ public class AssetService {
     // Update non-assignment fields / lifecycle status
     public AssetResponse update(UUID id, UpdateAssetRequest req) {
         Asset asset = loadLive(id);
+        if (req.category() != null) {
+            categoryService.assertActiveCategory(req.category());
+        }
         asset.updateDetails(req.name(), req.category(), req.purchaseDate(), req.warrantyExpiry());
         if (req.status() != null) {
             asset.changeStatus(req.status());
@@ -94,9 +101,11 @@ public class AssetService {
         return AssetResponse.from(saved);
     }
 
-    // Assign — double-assignment guard (G2) with detailed error
+    // Assign — double-assignment guard (G2) with detailed error. Loads under a pessimistic
+    // write lock so two concurrent assign requests for the same asset can't both read
+    // status=AVAILABLE and both succeed (see G2 race investigation).
     public AssetResponse assign(UUID id, AssignAssetRequest req, UUID actorId) {
-        Asset asset = loadLive(id);
+        Asset asset = loadLiveForUpdate(id);
 
         if (asset.isAssigned()) {
             throw buildAlreadyAssigned(asset);
@@ -113,7 +122,7 @@ public class AssetService {
 
     // Return — closes the open history row
     public AssetResponse unassign(UUID id) {
-        Asset asset = loadLive(id);
+        Asset asset = loadLiveForUpdate(id);
         asset.markReturned();
         Asset saved = assetRepository.save(asset);
 
@@ -138,8 +147,12 @@ public class AssetService {
     }
 
     @Transactional(readOnly = true)
-    public Page<AssetResponse> list(String status, String category, Pageable pageable) {
-        return assetRepository.search(status, category, pageable).map(AssetResponse::from);
+    public Page<AssetResponse> list(String status, String category, String search, Pageable pageable) {
+        return assetRepository.search(status, category, blankToNull(search), pageable).map(AssetResponse::from);
+    }
+
+    private static String blankToNull(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
     }
 
     @Transactional(readOnly = true)
@@ -185,6 +198,12 @@ public class AssetService {
 
     private Asset loadLive(UUID id) {
         return assetRepository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new AssetNotFoundException(id));
+    }
+
+    // Same lookup, but under a row lock — used by the check-then-act assign/unassign paths.
+    private Asset loadLiveForUpdate(UUID id) {
+        return assetRepository.findByIdAndDeletedAtIsNullForUpdate(id)
                 .orElseThrow(() -> new AssetNotFoundException(id));
     }
 

@@ -1,9 +1,11 @@
 package com.techdesk.asset.asset.repository;
 
 import com.techdesk.asset.asset.entity.Asset;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -21,16 +23,28 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
     // Fetches a live asset by id.
     Optional<Asset> findByIdAndDeletedAtIsNull(UUID id);
 
-    // Paginated, filtered listing excluding soft-deleted rows.
+    // Row-locking variant used by assign()/unassign() to close the TOCTOU race where two
+    // concurrent requests could both read status=AVAILABLE before either commits. Combined
+    // with @Version on Asset for defense in depth.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Asset a WHERE a.id = :id AND a.deletedAt IS NULL")
+    Optional<Asset> findByIdAndDeletedAtIsNullForUpdate(@Param("id") UUID id);
+
+    // Paginated, filtered listing excluding soft-deleted rows. `search` matches name or asset
+    // tag, case-insensitively, as a substring (e.g. "dell" matches "Dell Latitude" and "AST-DELL-1").
     @Query("""
             SELECT a FROM Asset a
             WHERE a.deletedAt IS NULL
               AND (:status   IS NULL OR a.status   = :status)
               AND (:category IS NULL OR a.category = :category)
+              AND (:search   IS NULL
+                   OR LOWER(a.name)     LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(a.assetTag) LIKE LOWER(CONCAT('%', :search, '%')))
             ORDER BY a.createdAt DESC
             """)
     Page<Asset> search(@Param("status") String status,
                        @Param("category") String category,
+                       @Param("search") String search,
                        Pageable pageable);
 
     // Assets currently assigned to a given employee.

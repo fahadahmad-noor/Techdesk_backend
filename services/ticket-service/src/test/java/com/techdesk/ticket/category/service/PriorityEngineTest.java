@@ -1,9 +1,11 @@
 package com.techdesk.ticket.category.service;
 
+import com.techdesk.ticket.ai.service.AiTriageService;
 import com.techdesk.ticket.category.dto.response.PriorityPreviewResponse;
 import com.techdesk.ticket.category.entity.PriorityRule;
 import com.techdesk.ticket.category.entity.TicketCategory;
 import com.techdesk.ticket.category.repository.PriorityRuleRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,7 +27,16 @@ class PriorityEngineTest {
 
     @Mock PriorityRuleRepository ruleRepository;
     @Mock ApplicationEventPublisher eventPublisher;
+    @Mock AiTriageService aiTriageService;
     @InjectMocks PriorityEngine engine;
+
+    // Every existing test here exercises the keyword rule-engine fallback path, so AI triage
+    // is stubbed to "unavailable" (null) uniformly — matches AiTriageService's documented
+    // contract of returning null when disabled/unavailable to trigger the rule-based fallback.
+    @BeforeEach
+    void aiDisabled() {
+        lenient().when(aiTriageService.triagePriority(any(), any(), any())).thenReturn(null);
+    }
 
     private final UUID categoryId = UUID.randomUUID();
 

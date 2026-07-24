@@ -83,8 +83,14 @@ class AssetControllerTest {
 
     @Test
     @WithMockUser(username = USER, roles = {"IT_STAFF"})
-    @DisplayName("POST /api/assets invalid category → 400 Bad Request")
+    @DisplayName("POST /api/assets category unknown to the tenant → 400 Bad Request")
     void create_invalidCategory_400() throws Exception {
+        // Category is now validated against the tenant's configurable asset_categories list
+        // in AssetService (AssetCategoryService.assertActiveCategory), not a hardcoded DTO
+        // pattern, so the 400 comes from the (mocked) service layer here.
+        when(assetService.create(any()))
+                .thenThrow(new com.techdesk.asset.asset.exception.InvalidAssetCategoryException("SPACESHIP"));
+
         mockMvc.perform(post("/api/assets")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"assetTag\":\"AST-2\",\"name\":\"Thing\",\"category\":\"SPACESHIP\"}"))
@@ -108,7 +114,7 @@ class AssetControllerTest {
     @WithMockUser(username = USER, roles = {"IT_MANAGER"})
     @DisplayName("GET /api/assets → 200 paginated")
     void list_200() throws Exception {
-        when(assetService.list(any(), any(), any())).thenReturn(new PageImpl<>(List.of(sample("AVAILABLE"))));
+        when(assetService.list(any(), any(), any(), any())).thenReturn(new PageImpl<>(List.of(sample("AVAILABLE"))));
 
         mockMvc.perform(get("/api/assets?status=AVAILABLE&page=0&size=10"))
                 .andExpect(status().isOk())

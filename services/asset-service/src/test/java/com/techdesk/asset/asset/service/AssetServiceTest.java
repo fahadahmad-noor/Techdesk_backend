@@ -38,6 +38,7 @@ class AssetServiceTest {
     @Mock AssetAssignmentHistoryRepository historyRepository;
     @Mock AssetUserRepository userRepository;
     @Mock AuditLogService auditLogService;
+    @Mock AssetCategoryService categoryService;
 
     @InjectMocks AssetService assetService;
 
@@ -105,7 +106,7 @@ class AssetServiceTest {
     @Test
     @DisplayName("assign — AVAILABLE asset becomes ASSIGNED and a history row is opened")
     void assign_available_opensHistory() {
-        when(assetRepository.findByIdAndDeletedAtIsNull(assetId)).thenReturn(Optional.of(availableAsset()));
+        when(assetRepository.findByIdAndDeletedAtIsNullForUpdate(assetId)).thenReturn(Optional.of(availableAsset()));
         when(assetRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         AssetResponse result = assetService.assign(assetId, new AssignAssetRequest(employeeId), actorId);
@@ -121,7 +122,7 @@ class AssetServiceTest {
     @DisplayName("assign — already-ASSIGNED asset throws AssetAlreadyAssignedException naming the current holder")
     void assign_alreadyAssigned_conflictWithDetail() {
         Asset assigned = assignedAsset();
-        when(assetRepository.findByIdAndDeletedAtIsNull(assetId)).thenReturn(Optional.of(assigned));
+        when(assetRepository.findByIdAndDeletedAtIsNullForUpdate(assetId)).thenReturn(Optional.of(assigned));
 
         LocalDateTime assignedAt = LocalDateTime.now().minusDays(3);
         AssetAssignmentHistory open = AssetAssignmentHistory.open(assetId, employeeId, actorId);
@@ -144,7 +145,7 @@ class AssetServiceTest {
     @Test
     @DisplayName("return — ASSIGNED asset becomes AVAILABLE and the open history row is closed")
     void unassign_closesHistory() {
-        when(assetRepository.findByIdAndDeletedAtIsNull(assetId)).thenReturn(Optional.of(assignedAsset()));
+        when(assetRepository.findByIdAndDeletedAtIsNullForUpdate(assetId)).thenReturn(Optional.of(assignedAsset()));
         when(assetRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         AssetAssignmentHistory open = AssetAssignmentHistory.open(assetId, employeeId, actorId);
@@ -163,7 +164,7 @@ class AssetServiceTest {
     @Test
     @DisplayName("return — returning a non-ASSIGNED asset throws InvalidAssetStateException")
     void unassign_notAssigned_invalidState() {
-        when(assetRepository.findByIdAndDeletedAtIsNull(assetId)).thenReturn(Optional.of(availableAsset()));
+        when(assetRepository.findByIdAndDeletedAtIsNullForUpdate(assetId)).thenReturn(Optional.of(availableAsset()));
 
         assertThatThrownBy(() -> assetService.unassign(assetId))
                 .isInstanceOf(InvalidAssetStateException.class);

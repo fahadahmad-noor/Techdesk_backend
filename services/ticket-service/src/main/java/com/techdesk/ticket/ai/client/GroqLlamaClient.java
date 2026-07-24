@@ -23,7 +23,8 @@ import java.time.Duration;
  * <p>Responsibilities:
  * <ul>
  *   <li>Build and sign the HTTP request (Bearer token, JSON body).</li>
- *   <li>Enforce timeouts: 3 s connect, 10 s read.</li>
+ *   <li>Enforce timeouts: 1 s connect, 5 s total (this call is synchronous in the
+ *       ticket-creation request path, so the budget is kept tight).</li>
  *   <li>Force Groq's native JSON mode via {@code response_format: {type: json_object}}.</li>
  *   <li>Translate every failure (timeout, 429, 4xx/5xx, malformed body) into a
  *       {@link GroqLlamaException} so callers have a single catch point.</li>
@@ -50,10 +51,24 @@ public class GroqLlamaClient {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    // Single shared HttpClient — connection timeout = 3 s, read timeout = 10 s.
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(3))
-            .build();
+    // Single shared HttpClient. This call sits synchronously in the ticket-creation request
+    // path (see PriorityEngine.evaluate), so the timeout budget directly caps how long a slow
+    // or rate-limited Groq response can stall every ticket creation before falling back to the
+    // rule engine — kept tight (1s connect / 3s total) rather than the original 3s/10s.
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(1);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
+
+    private final HttpClient httpClient;
+
+    // Spring uses this — real HttpClient with the tight timeout budget above.
+    public GroqLlamaClient() {
+        this(HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
+    }
+
+    // Package-private — lets tests inject a mocked HttpClient instead of hitting the network.
+    GroqLlamaClient(HttpClient httpClient) {
+        this.httpClient = httpClient;
+    }
 
     /**
      * Returns {@code true} when a Groq API key is configured, {@code false} when
@@ -83,7 +98,7 @@ public class GroqLlamaClient {
                 .uri(URI.create(GROQ_CHAT_URL))
                 .header("Content-Type", "application/json")
                 .header("Authorization", "Bearer " + apiKey)
-                .timeout(Duration.ofSeconds(10))   // read / total timeout
+                .timeout(REQUEST_TIMEOUT)
                 .POST(HttpRequest.BodyPublishers.ofString(requestBody))
                 .build();
 

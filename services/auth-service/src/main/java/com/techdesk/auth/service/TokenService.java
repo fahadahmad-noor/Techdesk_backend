@@ -48,12 +48,14 @@ public class TokenService {
     public TokenResponse validateAndRotate(String rawRefreshToken, List<String> permissions) {
         String jti;
         UUID userId;
+        String email;
         String tenantId;
         String role;
 
         try {
             jti      = jwtUtil.extractJti(rawRefreshToken);
             userId   = jwtUtil.extractUserId(rawRefreshToken);
+            email    = jwtUtil.extractEmail(rawRefreshToken);
             tenantId = jwtUtil.extractTenantId(rawRefreshToken);
             role     = jwtUtil.extractRole(rawRefreshToken);
 
@@ -83,8 +85,8 @@ public class TokenService {
         refreshTokenRepository.save(stored);
 
         String newJti          = UUID.randomUUID().toString();
-        String newAccessToken  = jwtUtil.generateAccessToken(userId, tenantId, role, permissions);
-        String newRefreshToken = jwtUtil.generateRefreshToken(userId, tenantId, role, newJti);
+        String newAccessToken  = jwtUtil.generateAccessToken(userId, email, tenantId, role, permissions);
+        String newRefreshToken = jwtUtil.generateRefreshToken(userId, email, tenantId, role, newJti);
 
         saveRefreshToken(userId, tenantId, role, newJti);
 

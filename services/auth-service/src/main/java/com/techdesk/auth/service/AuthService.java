@@ -106,9 +106,9 @@ public class AuthService {
             List<String> perms = RolePermissionMapper.getPermissions(role);
             String tenantId    = "public";
 
-            String accessToken  = jwtUtil.generateAccessToken(superAdmin.getId(), tenantId, role, perms);
+            String accessToken  = jwtUtil.generateAccessToken(superAdmin.getId(), superAdmin.getEmail(), tenantId, role, perms);
             String jti          = UUID.randomUUID().toString();
-            String refreshToken = jwtUtil.generateRefreshToken(superAdmin.getId(), tenantId, role, jti);
+            String refreshToken = jwtUtil.generateRefreshToken(superAdmin.getId(), superAdmin.getEmail(), tenantId, role, jti);
 
             tokenService.saveRefreshToken(superAdmin.getId(), tenantId, role, jti);
 
@@ -125,9 +125,9 @@ public class AuthService {
         String role        = user.getRole();
         List<String> perms = RolePermissionMapper.getPermissions(role);
 
-        String accessToken  = jwtUtil.generateAccessToken(user.getId(), tenantId, role, perms);
+        String accessToken  = jwtUtil.generateAccessToken(user.getId(), user.getEmail(), tenantId, role, perms);
         String jti          = UUID.randomUUID().toString();
-        String refreshToken = jwtUtil.generateRefreshToken(user.getId(), tenantId, role, jti);
+        String refreshToken = jwtUtil.generateRefreshToken(user.getId(), user.getEmail(), tenantId, role, jti);
 
         tokenService.saveRefreshToken(user.getId(), tenantId, role, jti);
 
@@ -176,9 +176,9 @@ public class AuthService {
             String role = user.getRole();
             List<String> perms = RolePermissionMapper.getPermissions(role);
 
-            String accessToken = jwtUtil.generateAccessToken(user.getId(), tenantSchema, role, perms);
+            String accessToken = jwtUtil.generateAccessToken(user.getId(), user.getEmail(), tenantSchema, role, perms);
             String jti = UUID.randomUUID().toString();
-            String refreshToken = jwtUtil.generateRefreshToken(user.getId(), tenantSchema, role, jti);
+            String refreshToken = jwtUtil.generateRefreshToken(user.getId(), user.getEmail(), tenantSchema, role, jti);
 
             tokenService.saveRefreshToken(user.getId(), tenantSchema, role, jti);
 
