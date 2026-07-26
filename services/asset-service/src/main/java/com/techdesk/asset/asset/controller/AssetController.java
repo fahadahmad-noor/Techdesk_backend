@@ -5,6 +5,7 @@ import com.techdesk.asset.asset.dto.request.CreateAssetRequest;
 import com.techdesk.asset.asset.dto.request.UpdateAssetRequest;
 import com.techdesk.asset.asset.dto.response.AssetHistoryResponse;
 import com.techdesk.asset.asset.dto.response.AssetResponse;
+import com.techdesk.asset.asset.dto.response.AssignableUserResponse;
 import com.techdesk.asset.asset.service.AssetService;
 import com.techdesk.common.security.RequiresPermission;
 import jakarta.validation.Valid;
@@ -52,6 +53,15 @@ public class AssetController {
     @RequiresPermission("ASSET_READ_OWN")
     public ResponseEntity<List<AssetResponse>> myAssets() {
         return ResponseEntity.ok(assetService.listAssignedTo(currentUserId()));
+    }
+
+    // Active tenant users for the assign-asset employee picker. Gated on ASSET_ASSIGN (whoever
+    // can assign an asset can look up who to assign it to) — no user-service permission needed.
+    // Declared before /{id} so "assignable-users" isn't captured as an asset id path variable.
+    @GetMapping("/assignable-users")
+    @RequiresPermission("ASSET_ASSIGN")
+    public ResponseEntity<List<AssignableUserResponse>> assignableUsers() {
+        return ResponseEntity.ok(assetService.listAssignableUsers());
     }
 
     @GetMapping("/{id}")

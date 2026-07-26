@@ -8,7 +8,6 @@ import com.techdesk.ticket.category.repository.TicketCategoryRepository;
 import com.techdesk.ticket.category.service.PriorityEngine;
 import com.techdesk.ticket.ticket.client.NotificationClient;
 import com.techdesk.ticket.ticket.client.SlaClient;
-import com.techdesk.ticket.ticket.client.dto.SlaPolicyResponse;
 import com.techdesk.ticket.ticket.dto.request.CreateCommentRequest;
 import com.techdesk.ticket.ticket.dto.request.CreateTicketRequest;
 import com.techdesk.ticket.ticket.dto.request.UpdateTicketStatusRequest;
@@ -328,18 +327,18 @@ public class TicketService {
                 .toList();
     }
 
-    // Looks up the SLA policy for this category + priority and stamps sla_due_at on the ticket.
-    // Uses calendar time (now + resolutionHours) for a fast, simple deadline at creation; the
-    // business-hours-aware refinement lives in sla-service. Best-effort: if sla-service is down
-    // or has no matching policy, the ticket is still created — just without an SLA deadline.
+    // Stamps sla_due_at from sla-service's business-hours-aware deadline calculation (which only
+    // counts the tenant's configured working hours, skipping nights/weekends/holidays) rather than
+    // naive now+resolutionHours calendar time — so a ticket filed Friday 5pm with a 4h SLA is due
+    // Monday afternoon, not over the weekend. Best-effort: if sla-service is down or has no matching
+    // policy, the ticket is still created — just without an SLA deadline.
     private void stampSlaDeadline(Ticket ticket, UUID categoryId, String priority) {
         try {
-            ResponseEntity<SlaPolicyResponse> resp = slaClient.getPolicy(categoryId, priority);
+            ResponseEntity<LocalDateTime> resp = slaClient.getDeadline(categoryId, priority);
             if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
-                int hours = resp.getBody().resolutionTimeHours();
-                ticket.setSlaDeadline(LocalDateTime.now().plusHours(hours));
-                log.info("Ticket SLA deadline set to +{}h for category={} priority={}",
-                        hours, categoryId, priority);
+                ticket.setSlaDeadline(resp.getBody());
+                log.info("Ticket SLA deadline (business-hours-aware) set to {} for category={} priority={}",
+                        resp.getBody(), categoryId, priority);
             }
         } catch (FeignException.NotFound nf) {
             log.debug("No SLA policy for category={} priority={} — ticket created without deadline",

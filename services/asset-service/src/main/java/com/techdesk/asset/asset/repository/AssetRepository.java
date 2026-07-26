@@ -32,14 +32,18 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
 
     // Paginated, filtered listing excluding soft-deleted rows. `search` matches name or asset
     // tag, case-insensitively, as a substring (e.g. "dell" matches "Dell Latitude" and "AST-DELL-1").
+    // `cast(:search as string)` is required — with a bare `:search`, Postgres can't infer a
+    // parameter type from a null value (the normal case: no search term entered yet) and binds
+    // it as bytea by default, so `LOWER(bytea)` fails with "function lower(bytea) does not
+    // exist" on every single call, search or not. This was breaking the whole asset list.
     @Query("""
             SELECT a FROM Asset a
             WHERE a.deletedAt IS NULL
               AND (:status   IS NULL OR a.status   = :status)
               AND (:category IS NULL OR a.category = :category)
-              AND (:search   IS NULL
-                   OR LOWER(a.name)     LIKE LOWER(CONCAT('%', :search, '%'))
-                   OR LOWER(a.assetTag) LIKE LOWER(CONCAT('%', :search, '%')))
+              AND (cast(:search as string) IS NULL
+                   OR LOWER(a.name)     LIKE LOWER(CONCAT('%', cast(:search as string), '%'))
+                   OR LOWER(a.assetTag) LIKE LOWER(CONCAT('%', cast(:search as string), '%')))
             ORDER BY a.createdAt DESC
             """)
     Page<Asset> search(@Param("status") String status,

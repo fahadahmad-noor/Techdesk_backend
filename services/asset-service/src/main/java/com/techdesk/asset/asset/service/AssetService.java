@@ -6,16 +6,20 @@ import com.techdesk.asset.asset.dto.request.UpdateAssetRequest;
 import com.techdesk.asset.asset.dto.internal.AssetAvailabilityResponse;
 import com.techdesk.asset.asset.dto.response.AssetHistoryResponse;
 import com.techdesk.asset.asset.dto.response.AssetResponse;
+import com.techdesk.asset.asset.dto.response.AssignableUserResponse;
 import com.techdesk.asset.asset.entity.Asset;
 import com.techdesk.asset.asset.entity.AssetAssignmentHistory;
 import com.techdesk.asset.asset.entity.AssetUser;
 import com.techdesk.asset.asset.exception.AssetAlreadyAssignedException;
 import com.techdesk.asset.asset.exception.AssetConflictException;
 import com.techdesk.asset.asset.exception.AssetNotFoundException;
+import com.techdesk.asset.asset.client.NotificationClient;
 import com.techdesk.asset.asset.repository.AssetAssignmentHistoryRepository;
 import com.techdesk.asset.asset.repository.AssetRepository;
 import com.techdesk.asset.asset.repository.AssetUserRepository;
 import com.techdesk.asset.audit.AuditLogService;
+import com.techdesk.common.notification.NotificationEventRequest;
+import com.techdesk.common.notification.NotificationType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -41,17 +45,20 @@ public class AssetService {
     private final AssetUserRepository userRepository;
     private final AuditLogService auditLogService;
     private final AssetCategoryService categoryService;
+    private final NotificationClient notificationClient;
 
     public AssetService(AssetRepository assetRepository,
                         AssetAssignmentHistoryRepository historyRepository,
                         AssetUserRepository userRepository,
                         AuditLogService auditLogService,
-                        AssetCategoryService categoryService) {
+                        AssetCategoryService categoryService,
+                        NotificationClient notificationClient) {
         this.assetRepository = assetRepository;
         this.historyRepository = historyRepository;
         this.userRepository = userRepository;
         this.auditLogService = auditLogService;
         this.categoryService = categoryService;
+        this.notificationClient = notificationClient;
     }
 
     // Create — duplicate-tag guard (G1)
@@ -116,8 +123,23 @@ public class AssetService {
         historyRepository.save(AssetAssignmentHistory.open(saved.getId(), req.employeeId(), actorId));
         auditLogService.record("ASSET_ASSIGNED", ENTITY_TYPE, saved.getId());
 
+        // Let the employee know equipment was assigned to them so it doesn't just silently appear
+        // in "My Assets". Best-effort: a notification-service outage must never fail the assign.
+        notifyAssignee(req.employeeId(), saved.getName(), saved.getAssetTag());
+
         log.info("Asset {} assigned to employee {}", saved.getId(), req.employeeId());
         return AssetResponse.from(saved);
+    }
+
+    private void notifyAssignee(UUID employeeId, String assetName, String assetTag) {
+        try {
+            notificationClient.send(new NotificationEventRequest(
+                    employeeId, null, NotificationType.GENERAL,
+                    "Equipment assigned to you",
+                    assetName + " (" + assetTag + ") has been assigned to you and now appears in My Assets."));
+        } catch (Exception ex) {
+            log.warn("Failed to notify employee {} of asset assignment: {}", employeeId, ex.getMessage());
+        }
     }
 
     // Return — closes the open history row
@@ -164,6 +186,15 @@ public class AssetService {
     public List<AssetResponse> listAssignedTo(UUID employeeId) {
         return assetRepository.findByAssignedToAndDeletedAtIsNull(employeeId).stream()
                 .map(AssetResponse::from)
+                .toList();
+    }
+
+    // Active tenant users for the assign-asset picker — served from asset-service's own read-only
+    // users mirror (AssetUser), so no cross-service call or user-service permission is needed.
+    @Transactional(readOnly = true)
+    public List<AssignableUserResponse> listAssignableUsers() {
+        return userRepository.findByStatusOrderByFirstNameAscLastNameAsc("ACTIVE").stream()
+                .map(AssignableUserResponse::from)
                 .toList();
     }
 

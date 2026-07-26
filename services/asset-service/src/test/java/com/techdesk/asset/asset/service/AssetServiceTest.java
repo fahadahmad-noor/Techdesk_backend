@@ -39,6 +39,7 @@ class AssetServiceTest {
     @Mock AssetUserRepository userRepository;
     @Mock AuditLogService auditLogService;
     @Mock AssetCategoryService categoryService;
+    @Mock com.techdesk.asset.asset.client.NotificationClient notificationClient;
 
     @InjectMocks AssetService assetService;
 

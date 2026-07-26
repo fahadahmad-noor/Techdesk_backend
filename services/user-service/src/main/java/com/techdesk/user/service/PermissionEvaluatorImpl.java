@@ -2,7 +2,6 @@ package com.techdesk.user.service;
 
 import com.techdesk.common.security.PermissionEvaluator;
 import com.techdesk.user.entity.UserPermission;
-import com.techdesk.user.repository.RoleRepository;
 import com.techdesk.user.repository.UserPermissionRepository;
 import com.techdesk.user.repository.UserRepository;
 import org.springframework.stereotype.Service;

@@ -78,6 +78,23 @@
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
+
+            <!-- Java lint gate (roadmap 6.5). Runs via `mvn checkstyle:check` in CI against a
+                 focused, real-issue ruleset (dead imports, string ==, empty blocks, fall-through,
+                 etc.) — not cosmetic style. Config path resolves from the reactor root for every
+                 child module. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <version>3.3.1</version>
+                <configuration>
+                    <configLocation>${maven.multiModuleProjectDirectory}/config/checkstyle/checkstyle.xml</configLocation>
+                    <includeTestSourceDirectory>false</includeTestSourceDirectory>
+                    <consoleOutput>true</consoleOutput>
+                    <failOnViolation>true</failOnViolation>
+                    <violationSeverity>error</violationSeverity>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>

@@ -7,6 +7,8 @@
 // Requires: the full docker-compose stack up (api-gateway healthy) and no existing tenant
 // named "Demo" (schema tenant_demo) — this is NOT idempotent, run it once against a clean DB.
 
+import { execSync } from 'node:child_process';
+
 const GATEWAY = 'http://localhost:8080/api';
 const MAILHOG = 'http://localhost:8025/api/v2';
 
@@ -443,6 +445,21 @@ async function main() {
     body: { gadgetType: 'KEYBOARD', reason: 'Current one has several broken keys.' },
   });
 
+  // Because every ticket was driven through its lifecycle via the API within this single run,
+  // resolved_at ends up ~seconds after created_at — so the ticket-summary report's average
+  // resolution time reads ~0. Backdate resolved tickets to realistic, varied durations (1..36h)
+  // and clear any stale resolved_at left on reopened tickets, so reports look believable.
+  // Best-effort DB patch via docker exec — if psql/docker isn't reachable, the seed still
+  // succeeds (the API-driven data is all present; only the resolution timings stay near-zero).
+  backdateResolutionTimes();
+
+  // These demo accounts are provisioned via POST /users, which stamps must_change_password=true
+  // (the temp-password path). That's correct for a real admin-created user, but the demo logins
+  // all share DEMO_PASSWORD and are meant to sign straight in (the walkthrough relies on it), so
+  // clear the flag here. Real forced-change is still exercised by the super-admin -> new tenant
+  // admin path, whose flag is left set.
+  clearForcedPasswordForSeededUsers();
+
   log('');
   log('=== Seed complete ===');
   log(`Tenant: ${COMPANY_NAME} (workspace ID: ${TENANT_IDENTIFIER})`);
@@ -450,6 +467,48 @@ async function main() {
   log(`IT Manager:    priya.manager@demo.techdesk.io / ${DEMO_PASSWORD}`);
   log(`IT Staff:      alex.rivera@demo.techdesk.io / ${DEMO_PASSWORD} (+ sam.chen, jordan.patel)`);
   log(`Employees:     morgan.lee@demo.techdesk.io / ${DEMO_PASSWORD} (+ 9 more, see script for full list)`);
+}
+
+// Best-effort DB patch (see call site). Runs via `docker exec postgres psql`, SQL piped on
+// stdin to avoid shell-quote issues. DB user/name match .env (techadmin/techdesk). Never throws
+// — a failure here just leaves resolution timings near-zero, everything else is intact.
+function backdateResolutionTimes() {
+  const schema = `tenant_${TENANT_IDENTIFIER}`;
+  const sql = `
+    UPDATE ${schema}.tickets
+      SET resolved_at = created_at + make_interval(hours => (abs(hashtext(id::text)) % 36) + 1)
+      WHERE status IN ('RESOLVED','CLOSED')
+        AND resolved_at IS NOT NULL
+        AND resolved_at - created_at < interval '5 minutes';
+    UPDATE ${schema}.tickets
+      SET resolved_at = NULL
+      WHERE status NOT IN ('RESOLVED','CLOSED')
+        AND resolved_at IS NOT NULL;
+  `;
+  try {
+    execSync('docker exec -i postgres psql -U techadmin -d techdesk -v ON_ERROR_STOP=1', {
+      input: sql, stdio: ['pipe', 'ignore', 'pipe'], timeout: 30000,
+    });
+    log('Backdated resolved-ticket timestamps to realistic durations (report averages now realistic).');
+  } catch (e) {
+    log(`(skipped resolution-time backdating — ${String(e.message).split('\n')[0]}; API data is still complete)`);
+  }
+}
+
+// Best-effort DB patch (see call site). Clears must_change_password on every seeded account so the
+// shared DEMO_PASSWORD logs straight in. Never throws — a failure just leaves the flag set, which
+// at worst forces a one-time password change in the UI for those demo accounts.
+function clearForcedPasswordForSeededUsers() {
+  const schema = `tenant_${TENANT_IDENTIFIER}`;
+  const sql = `UPDATE ${schema}.users SET must_change_password = false WHERE must_change_password = true;`;
+  try {
+    execSync('docker exec -i postgres psql -U techadmin -d techdesk -v ON_ERROR_STOP=1', {
+      input: sql, stdio: ['pipe', 'ignore', 'pipe'], timeout: 30000,
+    });
+    log('Cleared forced-password-change on seeded demo accounts (they sign in with DemoPass123!).');
+  } catch (e) {
+    log(`(skipped clearing forced-password flag — ${String(e.message).split('\n')[0]}; demo accounts may prompt a one-time password change)`);
+  }
 }
 
 main().catch((err) => {
