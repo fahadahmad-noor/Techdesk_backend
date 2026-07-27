@@ -7,6 +7,8 @@ import jakarta.persistence.Table;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 // Maps public.audit_logs with old/new value columns for audit replay.
 @Entity
@@ -35,10 +37,12 @@ public class AuditLog {
     @Column(name = "entity_id")
     private UUID entityId;
 
-    @Column(name = "old_value", columnDefinition = "TEXT")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "old_value")
     private String oldValue;
 
-    @Column(name = "new_value", columnDefinition = "TEXT")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "new_value")
     private String newValue;
 
     @Column(name = "ip_address", length = 45)

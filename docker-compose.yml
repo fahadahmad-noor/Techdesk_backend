@@ -209,59 +209,86 @@ services:
       eureka-server:
         condition: service_healthy
 
-#  asset-service:
-#    build:
-#      context: ./services/asset-service
-#      dockerfile: Dockerfile
-#    container_name: asset-service
-#    ports:
-#      - "8085:8085"
-#    environment:
-#      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
-#      DB_HOST: postgres
-#      DB_PORT: 5432
-#      DB_NAME: techdesk
-#      DB_USER: techadmin
-#      DB_PASSWORD: techsecurepassword
-#    depends_on:
-#      postgres:
-#        condition: service_healthy
-#      eureka-server:
-#        condition: service_healthy
-#
-#  gadget-service:
-#    build:
-#      context: ./services/gadget-service
-#      dockerfile: Dockerfile
-#    container_name: gadget-service
-#    ports:
-#      - "8086:8086"
-#    environment:
-#      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
-#      DB_HOST: postgres
-#      DB_PORT: 5432
-#      DB_NAME: techdesk
-#      DB_USER: techadmin
-#      DB_PASSWORD: techsecurepassword
-#    depends_on:
-#      postgres:
-#        condition: service_healthy
-#      eureka-server:
-#        condition: service_healthy
-#
-#  file-service:
-#    build:
-#      context: ./services/file-service
-#      dockerfile: Dockerfile
-#    container_name: file-service
-#    ports:
-#      - "8087:8087"
-#    environment:
-#      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
-#    depends_on:
-#      eureka-server:
-#        condition: service_healthy
-#
+  asset-service:
+    build:
+      context: ./services/asset-service
+      dockerfile: Dockerfile
+    container_name: asset-service
+    ports:
+      - "8085:8085"
+    environment:
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8085/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+
+  gadget-service:
+    build:
+      context: ./services/gadget-service
+      dockerfile: Dockerfile
+    container_name: gadget-service
+    ports:
+      - "8086:8086"
+    environment:
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8086/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+
+  file-service:
+    build:
+      context: ./services/file-service
+      dockerfile: Dockerfile
+    container_name: file-service
+    ports:
+      - "8087:8087"
+    environment:
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8087/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
 #  notification-service:
 #    build:
 #      context: ./services/notification-service
