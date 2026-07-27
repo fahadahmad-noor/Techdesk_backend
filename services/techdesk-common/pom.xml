@@ -38,6 +38,17 @@
             <artifactId>spring-boot-starter-aop</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- JdbcTemplate for the audit writer + @AutoConfiguration/@ConditionalOnBean support -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+            <scope>provided</scope>
+        </dependency>
 
         <!-- JWT (read-only parsing — auth-service owns token generation) -->
         <dependency>

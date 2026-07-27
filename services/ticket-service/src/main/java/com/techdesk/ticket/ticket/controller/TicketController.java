@@ -78,8 +78,10 @@ public class TicketController {
 
     @GetMapping("/{id}")
     public ResponseEntity<TicketDetailResponse> getTicket(@PathVariable UUID id) {
-        String callerRole = extractRole(getAuth());
-        return ResponseEntity.ok(ticketService.getTicketDetail(id, callerRole));
+        Authentication auth = getAuth();
+        UUID callerId       = extractUserId(auth);
+        String callerRole   = extractRole(auth);
+        return ResponseEntity.ok(ticketService.getTicketDetail(id, callerId, callerRole));
     }
 
 

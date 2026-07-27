@@ -46,6 +46,15 @@ public class GlobalExceptionHandler extends com.techdesk.common.exception.Global
         return error(HttpStatus.UNAUTHORIZED, "Invalid credentials");
     }
 
+    @ExceptionHandler(AccountLockedException.class)
+    public ResponseEntity<ErrorResponse> handleAccountLocked(AccountLockedException ex) {
+        log.warn("Login blocked — account locked, {}s remaining", ex.getRetryAfterSeconds());
+        return ResponseEntity.status(HttpStatus.LOCKED)
+                .header("Retry-After", String.valueOf(ex.getRetryAfterSeconds()))
+                .body(ErrorResponse.of(HttpStatus.LOCKED.value(), HttpStatus.LOCKED.getReasonPhrase(),
+                        ex.getMessage()));
+    }
+
     // DaoAuthenticationProvider wraps any non-AuthenticationException thrown from
     // UserDetailsService.loadUserByUsername (e.g. our AccountDisabledException) into this —
     // unwrap so callers still get the correct status instead of a generic 500.

@@ -8,7 +8,9 @@ import com.techdesk.user.dto.response.UserResponse;
 import com.techdesk.user.entity.InviteToken;
 import com.techdesk.user.entity.User;
 import com.techdesk.user.exception.DepartmentNotFoundException;
+import com.techdesk.user.exception.ForbiddenRoleAssignmentException;
 import com.techdesk.user.exception.InvalidInviteTokenException;
+import com.techdesk.user.exception.InvalidUserStatusException;
 import com.techdesk.user.exception.RoleNotFoundException;
 import com.techdesk.user.exception.UserAlreadyExistsException;
 import com.techdesk.user.exception.UserNotFoundException;
@@ -60,6 +62,14 @@ public class UserService {
         this.emailService = emailService;
     }
 
+    // Roles that must never be granted to a tenant user through this API. SUPER_ADMIN is a
+    // platform-level identity stored in public.super_admins, not a tenant role — assigning it here
+    // would be a privilege escalation (a COMPANY_ADMIN promoting anyone, incl. themselves).
+    private static final Set<String> NON_ASSIGNABLE_ROLES = Set.of("SUPER_ADMIN");
+
+    // Statuses an administrator may set on a user. Guards against arbitrary status injection.
+    private static final Set<String> ASSIGNABLE_STATUSES = Set.of("ACTIVE", "INACTIVE", "SUSPENDED");
+
     public UserResponse createUser(CreateUserRequest req) {
         if (userRepository.existsByEmail(req.email())) {
             throw new UserAlreadyExistsException(req.email());
@@ -67,6 +77,7 @@ public class UserService {
 
         var role = roleRepository.findById(req.roleId())
                 .orElseThrow(() -> new RoleNotFoundException(req.roleId()));
+        assertAssignableRole(role);
 
         var dept = req.departmentId() != null
                 ? departmentRepository.findById(req.departmentId())
@@ -84,6 +95,7 @@ public class UserService {
                 dept
         );
 
+        user.setMustChangePassword(true);
         var saved = userRepository.save(user);
         log.info("Created user id={} email={}", saved.getId(), saved.getEmail());
         return UserResponse.from(saved);
@@ -96,6 +108,7 @@ public class UserService {
 
         var role = roleRepository.findById(req.roleId())
                 .orElseThrow(() -> new RoleNotFoundException(req.roleId()));
+        assertAssignableRole(role);
 
         var dept = req.departmentId() != null
                 ? departmentRepository.findById(req.departmentId())
@@ -184,11 +197,15 @@ public class UserService {
 
         if (req.firstName() != null) user.setFirstName(req.firstName());
         if (req.lastName() != null)  user.setLastName(req.lastName());
-        if (req.status() != null)    user.setStatus(req.status());
+        if (req.status() != null) {
+            assertValidStatus(req.status());
+            user.setStatus(req.status());
+        }
 
         if (req.roleId() != null) {
             var role = roleRepository.findById(req.roleId())
                     .orElseThrow(() -> new RoleNotFoundException(req.roleId()));
+            assertAssignableRole(role);
             user.setRoleEntity(role);
         }
 
@@ -200,5 +217,20 @@ public class UserService {
 
         log.info("Updated user id={}", id);
         return UserResponse.from(userRepository.save(user));
+    }
+
+    // Rejects assignment of platform-only roles (e.g. SUPER_ADMIN) to a tenant user.
+    private void assertAssignableRole(com.techdesk.user.entity.Role role) {
+        if (role != null && role.getName() != null
+                && NON_ASSIGNABLE_ROLES.contains(role.getName().toUpperCase())) {
+            throw new ForbiddenRoleAssignmentException(role.getName());
+        }
+    }
+
+    // Rejects status values outside the permitted set.
+    private void assertValidStatus(String status) {
+        if (!ASSIGNABLE_STATUSES.contains(status)) {
+            throw new InvalidUserStatusException(status);
+        }
     }
 }

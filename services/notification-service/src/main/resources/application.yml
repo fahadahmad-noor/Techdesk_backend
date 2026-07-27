@@ -12,11 +12,21 @@ spring:
     driver-class-name: org.postgresql.Driver
 
   jpa:
+    # OSIV off: the tenant schema for internal (JWT-less) calls is set from the X-Tenant-Schema
+    # header inside the controller, so the Hibernate session/connection must resolve the tenant
+    # lazily within the @Transactional boundary — not eagerly at request start (which would bind
+    # the default "public" schema before the header is read). Also aligns with best practice.
+    open-in-view: false
     hibernate:
       ddl-auto: none
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+        multiTenancy: SCHEMA
+  data:
+    jpa:
+      repositories:
+        bootstrap-mode: lazy
 
   flyway:
     enabled: true
@@ -41,10 +51,14 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
 
 jwt:
   secret: ${JWT_SECRET:default-secret-key-for-development-only}

@@ -4,8 +4,11 @@ services:
   postgres:
     image: postgres:15
     container_name: postgres
+    # Raise max_connections: 13 services each hold a HikariCP pool (~10 conns) which
+    # exceeds the default 100-connection cap and starves ad-hoc/admin clients.
+    command: ["postgres", "-c", "max_connections=300"]
     ports:
-      - "5432:5432"
+      - "5433:5432"
     environment:
       POSTGRES_DB: ${DB_NAME:-techdesk}
       POSTGRES_USER: ${DB_USER:-techadmin}
@@ -71,14 +74,23 @@ services:
     environment:
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       JWT_SECRET: ${JWT_SECRET}
+      # Phase 6.4 — rate limiting (Redis-backed) + CORS + CSP
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RATE_LIMIT_USER: ${RATE_LIMIT_USER:-100}
+      RATE_LIMIT_AUTH_IP: ${RATE_LIMIT_AUTH_IP:-10}
+      CORS_ALLOWED_ORIGIN_PATTERNS: ${CORS_ALLOWED_ORIGIN_PATTERNS}
+      CONTENT_SECURITY_POLICY: ${CONTENT_SECURITY_POLICY:-default-src 'self'}
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 30s
+      start_period: 600s
     depends_on:
       eureka-server:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       auth-service:
         condition: service_healthy
@@ -99,6 +111,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET}
+      AUDIT_HMAC_SECRET: ${AUDIT_HMAC_SECRET}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ${DB_NAME}
@@ -114,8 +127,8 @@ services:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8081/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       eureka-server:
         condition: service_healthy
@@ -141,12 +154,13 @@ services:
       MAIL_HOST: mailhog
       MAIL_PORT: 1025
       JWT_SECRET: ${JWT_SECRET}
+      AUDIT_HMAC_SECRET: ${AUDIT_HMAC_SECRET}
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8082/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -168,14 +182,15 @@ services:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
+      AUDIT_HMAC_SECRET: ${AUDIT_HMAC_SECRET}
       MAIL_HOST: mailhog
       MAIL_PORT: 1025
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8083/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -197,12 +212,13 @@ services:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
+      AUDIT_HMAC_SECRET: ${AUDIT_HMAC_SECRET}
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8084/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -224,12 +240,13 @@ services:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
+      AUDIT_HMAC_SECRET: ${AUDIT_HMAC_SECRET}
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8085/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -251,12 +268,13 @@ services:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
+      AUDIT_HMAC_SECRET: ${AUDIT_HMAC_SECRET}
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8086/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -278,14 +296,15 @@ services:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
+      AUDIT_HMAC_SECRET: ${AUDIT_HMAC_SECRET}
     volumes:
       - techdesk_uploads:/app/uploads
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8087/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -306,79 +325,124 @@ services:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
+      AUDIT_HMAC_SECRET: ${AUDIT_HMAC_SECRET}
       MAIL_HOST: mailhog
       MAIL_PORT: 1025
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8088/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 45s
+      retries: 30
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
       eureka-server:
         condition: service_healthy
-#
-#  sla-service:
-#    build:
-#      context: ./services/sla-service
-#      dockerfile: Dockerfile
-#    container_name: sla-service
-#    ports:
-#      - "8089:8089"
-#    environment:
-#      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
-#      DB_HOST: postgres
-#      DB_PORT: 5432
-#      DB_NAME: techdesk
-#      DB_USER: techadmin
-#      DB_PASSWORD: techsecurepassword
-#    depends_on:
-#      postgres:
-#        condition: service_healthy
-#      eureka-server:
-#        condition: service_healthy
-#
-#  report-service:
-#    build:
-#      context: ./services/report-service
-#      dockerfile: Dockerfile
-#    container_name: report-service
-#    ports:
-#      - "8090:8090"
-#    environment:
-#      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
-#      DB_HOST: postgres
-#      DB_PORT: 5432
-#      DB_NAME: techdesk
-#      DB_USER: techadmin
-#      DB_PASSWORD: techsecurepassword
-#    depends_on:
-#      postgres:
-#        condition: service_healthy
-#      eureka-server:
-#        condition: service_healthy
-#
-#  audit-service:
-#    build:
-#      context: ./services/audit-service
-#      dockerfile: Dockerfile
-#    container_name: audit-service
-#    ports:
-#      - "8091:8091"
-#    environment:
-#      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
-#      DB_HOST: postgres
-#      DB_PORT: 5432
-#      DB_NAME: techdesk
-#      DB_USER: techadmin
-#      DB_PASSWORD: techsecurepassword
-#    depends_on:
-#      postgres:
-#        condition: service_healthy
-#      eureka-server:
-#        condition: service_healthy
+
+  sla-service:
+    build:
+      context: ./services/sla-service
+      dockerfile: Dockerfile
+    container_name: sla-service
+    ports:
+      - "8089:8089"
+    environment:
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      AUDIT_HMAC_SECRET: ${AUDIT_HMAC_SECRET}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8089/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 600s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+
+  report-service:
+    build:
+      context: ./services/report-service
+      dockerfile: Dockerfile
+    container_name: report-service
+    ports:
+      - "8090:8090"
+    environment:
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      AUDIT_HMAC_SECRET: ${AUDIT_HMAC_SECRET}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8090/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 600s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+
+  audit-service:
+    build:
+      context: ./services/audit-service
+      dockerfile: Dockerfile
+    container_name: audit-service
+    ports:
+      - "8091:8091"
+    environment:
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      # MUST be identical to the AUDIT_HMAC_SECRET of every audit-writing service, or the
+      # /api/audit-logs/verify sweep will report every row as tampered.
+      AUDIT_HMAC_SECRET: ${AUDIT_HMAC_SECRET}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8091/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 600s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frontend
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: http://api-gateway:8080/api
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      api-gateway:
+        condition: service_healthy
 
 volumes:
   postgres_data:

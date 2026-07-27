@@ -48,4 +48,16 @@ public class UserExceptionHandler extends com.techdesk.common.exception.GlobalEx
         log.warn("Invite token rejected: {}", ex.getMessage());
         return error(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
+
+    @ExceptionHandler(ForbiddenRoleAssignmentException.class)
+    public ResponseEntity<ErrorResponse> handleForbiddenRole(ForbiddenRoleAssignmentException ex) {
+        log.warn("Forbidden role assignment blocked: {}", ex.getMessage());
+        return error(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidUserStatusException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidStatus(InvalidUserStatusException ex) {
+        log.warn("Invalid user status rejected: {}", ex.getMessage());
+        return error(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
 }

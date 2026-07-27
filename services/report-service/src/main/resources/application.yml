@@ -10,13 +10,37 @@ spring:
     password: ${DB_PASSWORD:techsecurepassword}
   jpa:
     hibernate:
-      ddl-auto: validate
+      # Flyway manages the schema — Hibernate must never touch DDL.
+      ddl-auto: none
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+        multiTenancy: SCHEMA
+  data:
+    jpa:
+      repositories:
+        bootstrap-mode: lazy
   flyway:
     enabled: true
+    # Only the public schema is migrated on startup; tenant migrations (V27-V29) are
+    # applied per-schema by tenant-service at provisioning time.
     locations: classpath:db/migration/public
+  task:
+    execution:
+      pool:
+        # Thread pool backing @Async report jobs.
+        core-size: 4
+        max-size: 8
+        queue-capacity: 50
+
+jwt:
+  secret: ${JWT_SECRET:default-dev-secret-change-in-production}
+
+report:
+  async:
+    # A report whose synchronous computation exceeds this many seconds is handed off to a
+    # background job and the endpoint returns 202 + jobId (challenge task).
+    timeout-seconds: 3
 
 eureka:
   client:
@@ -27,7 +51,15 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+logging:
+  level:
+    com.techdesk.report: INFO

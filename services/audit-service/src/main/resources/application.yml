@@ -10,13 +10,27 @@ spring:
     password: ${DB_PASSWORD:techsecurepassword}
   jpa:
     hibernate:
-      ddl-auto: validate
+      # Flyway manages the schema — Hibernate must never touch DDL.
+      ddl-auto: none
+    # audit-service reads public.audit_logs directly (no tenant routing); every query is filtered
+    # by the caller's tenant_id in code. No multiTenancy property here on purpose.
+    open-in-view: false
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
   flyway:
     enabled: true
+    # Public schema only; the immutability trigger (V4) lives here.
     locations: classpath:db/migration/public
+
+jwt:
+  secret: ${JWT_SECRET:default-dev-secret-change-in-production}
+
+audit:
+  hmac:
+    # MUST match the secret used by every audit-writing service, or verification reports false
+    # tampering. Sourced from AUDIT_HMAC_SECRET in every relevant service's environment.
+    secret: ${AUDIT_HMAC_SECRET:default-dev-audit-hmac-secret-change-in-production}
 
 eureka:
   client:
@@ -27,7 +41,15 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+logging:
+  level:
+    com.techdesk.audit: INFO

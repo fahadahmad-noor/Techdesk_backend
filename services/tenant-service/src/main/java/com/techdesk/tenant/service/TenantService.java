@@ -201,8 +201,8 @@ public class TenantService {
         }
 
         String sql = String.format(
-            "INSERT INTO \"%s\".users (id, email, password_hash, first_name, last_name, role, role_id, status) " +
-            "VALUES (?, ?, ?, ?, ?, 'COMPANY_ADMIN', ?, 'INVITED')",
+            "INSERT INTO \"%s\".users (id, email, password_hash, first_name, last_name, role, role_id, status, must_change_password) " +
+            "VALUES (?, ?, ?, ?, ?, 'COMPANY_ADMIN', ?, 'ACTIVE', true)",
             schemaName
         );
 

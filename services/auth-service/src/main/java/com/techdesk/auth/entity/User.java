@@ -34,6 +34,9 @@ public class User {
     @Column(name = "department_id")
     private UUID departmentId;
 
+    @Column(name = "must_change_password")
+    private Boolean mustChangePassword = false;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
@@ -59,6 +62,9 @@ public class User {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public Boolean getMustChangePassword() { return mustChangePassword != null && mustChangePassword; }
+    public void setMustChangePassword(Boolean mustChangePassword) { this.mustChangePassword = mustChangePassword; }
 
     public UUID getDepartmentId() { return departmentId; }
     public void setDepartmentId(UUID departmentId) { this.departmentId = departmentId; }

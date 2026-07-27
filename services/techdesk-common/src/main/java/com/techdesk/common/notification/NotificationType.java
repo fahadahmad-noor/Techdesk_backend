@@ -17,5 +17,6 @@ public enum NotificationType {
     GADGET_REQUEST_REJECTED,
     WARRANTY_EXPIRY,
     SLA_WARNING,
+    SLA_BREACHED,
     GENERAL
 }

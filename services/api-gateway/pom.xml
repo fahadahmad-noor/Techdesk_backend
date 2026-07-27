@@ -24,6 +24,20 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Prometheus metrics scrape endpoint — exposes /actuator/prometheus.
+             Spring Cloud Gateway is WebFlux-based, so we need the Reactor-compatible
+             micrometer-registry-prometheus (which is compatible with both Reactor and Servlet). -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+
+        <!-- Reactive Redis: backs the distributed fixed-window rate limiter (Phase 6.4).
+             Redis already runs in docker-compose; auth-service uses the servlet client. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis-reactive</artifactId>
+        </dependency>
 
         <!-- JWT signature verification for the gateway-level role-check filter (defense-in-depth
              RBAC layer). A self-contained copy, not a techdesk-common dependency, since that module

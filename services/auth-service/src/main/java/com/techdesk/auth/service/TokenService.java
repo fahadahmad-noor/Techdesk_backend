@@ -1,18 +1,16 @@
 package com.techdesk.auth.service;
 
 import com.techdesk.auth.dto.response.TokenResponse;
-import com.techdesk.auth.entity.AuditLog;
 import com.techdesk.auth.entity.RefreshToken;
 import com.techdesk.auth.exception.InvalidTokenException;
-import com.techdesk.auth.repository.AuditLogRepository;
 import com.techdesk.auth.repository.RefreshTokenRepository;
+import com.techdesk.common.audit.AuditEventPublisher;
 import com.techdesk.auth.util.JwtUtil;
 import io.jsonwebtoken.JwtException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,14 +22,14 @@ public class TokenService {
 
     private final JwtUtil jwtUtil;
     private final RefreshTokenRepository refreshTokenRepository;
-    private final AuditLogRepository auditLogRepository;
+    private final AuditEventPublisher auditEventPublisher;
 
     public TokenService(JwtUtil jwtUtil,
                         RefreshTokenRepository refreshTokenRepository,
-                        AuditLogRepository auditLogRepository) {
+                        AuditEventPublisher auditEventPublisher) {
         this.jwtUtil = jwtUtil;
         this.refreshTokenRepository = refreshTokenRepository;
-        this.auditLogRepository = auditLogRepository;
+        this.auditEventPublisher = auditEventPublisher;
     }
 
     // Persists a new refresh token to Redis after login
@@ -112,22 +110,17 @@ public class TokenService {
         log.warn("Revoked {} active sessions for userId={}", tokens.size(), userId);
     }
 
-    // Writes a security event to audit_logs — will be replaced with ApplicationEvent in Phase 6.3
-    // Package-private so AuthService (same package) can call it for password reset auditing
+    // Publishes a security event as a signed audit entry (persisted async to public.audit_logs).
+    // Package-private so AuthService (same package) can call it for password reset auditing.
+    // Actor + tenant are passed explicitly because these events fire around authentication, before
+    // the request-thread SecurityContext/TenantContext are populated.
     void logSecurityEvent(UUID actorId, String tenantId,
                           String action, String entityType, String entityId) {
         try {
-            AuditLog event = new AuditLog();
-            event.setId(UUID.randomUUID());
-            event.setActorId(actorId);
-            event.setTenantId(tenantId);
-            event.setAction(action);
-            event.setEntityType(entityType);
-            event.setEntityId(UUID.fromString(entityId)); // entityId is already a UUID string
-            event.setTimestamp(LocalDateTime.now());
-            auditLogRepository.save(event);
+            UUID entity = (entityId != null) ? UUID.fromString(entityId) : null;
+            auditEventPublisher.publishWithActor(tenantId, actorId, action, entityType, entity);
         } catch (Exception e) {
-            log.error("Failed to write security event to audit log", e);
+            log.error("Failed to publish security audit event", e);
         }
     }
 }

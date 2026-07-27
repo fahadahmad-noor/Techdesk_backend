@@ -50,6 +50,10 @@ jwt:
   access-expiration-ms: 900000
   refresh-expiration-ms: 604800000
 
+audit:
+  hmac:
+    secret: test-audit-hmac-secret
+
 app:
   frontend-url: http://localhost:5173
 

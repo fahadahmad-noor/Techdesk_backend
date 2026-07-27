@@ -29,6 +29,12 @@ public class AssignmentUser {
     @Column(name = "department_id")
     private UUID departmentId;
 
+    @Column(name = "first_name", length = 50)
+    private String firstName;
+
+    @Column(name = "last_name", length = 50)
+    private String lastName;
+
     @Column(name = "is_available", nullable = false)
     private boolean available;
 
@@ -41,6 +47,8 @@ public class AssignmentUser {
     public String getRole()      { return role; }
     public String getStatus()    { return status; }
     public UUID getDepartmentId(){ return departmentId; }
+    public String getFirstName() { return firstName; }
+    public String getLastName()  { return lastName; }
     public boolean isAvailable() { return available; }
     public String getLocation()  { return location; }
 }

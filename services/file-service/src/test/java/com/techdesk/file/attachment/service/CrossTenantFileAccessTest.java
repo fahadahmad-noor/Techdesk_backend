@@ -8,7 +8,6 @@ import com.techdesk.file.attachment.dto.response.FileMetadataResponse;
 import com.techdesk.file.attachment.exception.FileAccessDeniedException;
 import com.techdesk.file.attachment.exception.FileNotFoundException;
 import com.techdesk.file.attachment.repository.FileAttachmentRepository;
-import com.techdesk.file.audit.AuditLogRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -25,6 +24,8 @@ import org.springframework.test.context.ActiveProfiles;
 import java.util.List;
 import java.util.UUID;
 
+import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
+
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,13 +33,13 @@ import static org.mockito.Mockito.when;
 
 // Acceptance test for roadmap Task 21: cross-tenant returns 404, same-tenant unauth returns 403.
 // Proves both the schema isolation guarantee and the explicit FileAccessGuard fire distinctly.
-@SpringBootTest
+@SpringBootTest(properties = "audit.hmac.secret=test-audit-hmac-secret")
 @ActiveProfiles("test")
+@DisabledIfSystemProperty(named = "skipITs", matches = "true")
 class CrossTenantFileAccessTest {
 
     @Autowired FileService fileService;
     @Autowired FileAttachmentRepository attachmentRepository;
-    @Autowired AuditLogRepository auditLogRepository;
 
     @MockBean TicketClient ticketClient;
     @MockBean GadgetRequestClient gadgetRequestClient;
@@ -70,7 +71,6 @@ class CrossTenantFileAccessTest {
     @AfterEach
     void tearDown() {
         attachmentRepository.deleteAll();
-        auditLogRepository.deleteAll();
         SecurityContextHolder.clearContext();
         TenantContext.clear();
     }
