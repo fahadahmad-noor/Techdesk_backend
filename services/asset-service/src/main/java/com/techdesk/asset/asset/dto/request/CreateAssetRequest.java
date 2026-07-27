@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 
-/** Request body for POST /api/assets. */
+// Request body for creating a new asset.
 public record CreateAssetRequest(
 
         @NotBlank(message = "Asset tag must not be blank")

@@ -6,10 +6,21 @@ import org.springframework.jdbc.datasource.DelegatingDataSource;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
+import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
 
-// Sets PostgreSQL search_path on every connection based on TenantContextHolder — Phase 3.4 will replace this
+/**
+ * Wraps the application's primary {@link DataSource} and sets the PostgreSQL {@code search_path}
+ * on every borrowed connection based on the schema stored in {@link TenantContextHolder}.
+ *
+ * <p>The {@code SET search_path} command is PostgreSQL-specific. On non-PostgreSQL databases
+ * (e.g. H2 during tests) the command is intentionally skipped rather than executed, to avoid
+ * SQL syntax errors. The database product name is checked on each connection because connection
+ * pool implementations may return mixed connection types in edge cases.
+ *
+ * <p>TODO Phase 3.4: Replace with Hibernate {@code MultiTenantConnectionProvider}.
+ */
 public class TenantAwareDataSource extends DelegatingDataSource {
 
     private static final Logger log = LoggerFactory.getLogger(TenantAwareDataSource.class);
@@ -32,9 +43,23 @@ public class TenantAwareDataSource extends DelegatingDataSource {
         return connection;
     }
 
-    // Sets search_path to "tenant_schema, public" so tenant and shared tables are both reachable
+    /**
+     * Sets the PostgreSQL {@code search_path} to {@code "<tenant_schema>, public"} so that both
+     * tenant-scoped and shared (public) tables are reachable within the same connection.
+     *
+     * <p>Skipped entirely on non-PostgreSQL databases (detected via
+     * {@link DatabaseMetaData#getDatabaseProductName()}) to maintain H2 / test compatibility.
+     */
     private void applyTenantSchema(Connection connection) throws SQLException {
-        String schema = TenantContextHolder.getCurrentSchema();
+        DatabaseMetaData meta = connection.getMetaData();
+        // getDatabaseProductName() returns e.g. "PostgreSQL", "H2", "MySQL" — case-insensitive check
+        if (!meta.getDatabaseProductName().equalsIgnoreCase("PostgreSQL")) {
+            log.debug("Skipping SET search_path — not a PostgreSQL connection ({})",
+                    meta.getDatabaseProductName());
+            return;
+        }
+
+        String schema     = TenantContextHolder.getCurrentSchema();
         String searchPath = (schema != null) ? schema + ", public" : "public";
 
         try (Statement stmt = connection.createStatement()) {

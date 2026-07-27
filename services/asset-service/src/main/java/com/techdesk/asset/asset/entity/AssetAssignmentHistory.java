@@ -8,10 +8,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-/**
- * Maps the existing {@code asset_assignment_history} table (V7 migration). One row is opened
- * on each assignment ({@code returnedAt} null) and closed on return.
- */
+// Maps the asset_assignment_history table tracking open and closed assignments.
 @Entity
 @Table(name = "asset_assignment_history")
 public class AssetAssignmentHistory {
@@ -37,7 +34,7 @@ public class AssetAssignmentHistory {
 
     protected AssetAssignmentHistory() {}
 
-    /** Opens a new (currently-active) assignment record. */
+    // Opens a new currently-active assignment record.
     public static AssetAssignmentHistory open(UUID assetId, UUID employeeId, UUID assignedBy) {
         AssetAssignmentHistory h = new AssetAssignmentHistory();
         h.id         = UUID.randomUUID();
@@ -48,7 +45,7 @@ public class AssetAssignmentHistory {
         return h;
     }
 
-    /** Marks this assignment as ended. */
+    // Marks this assignment as ended.
     public void close() {
         this.returnedAt = LocalDateTime.now();
     }

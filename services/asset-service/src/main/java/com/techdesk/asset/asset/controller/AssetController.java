@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
-/** Asset management REST API. */
+// Asset management REST API.
 @RestController
 @RequestMapping("/api/assets")
 public class AssetController {
@@ -46,7 +46,7 @@ public class AssetController {
         return ResponseEntity.ok(assetService.list(status, category, pageable));
     }
 
-    /** Assets currently assigned to the authenticated user (EMPLOYEE "My Assets" view). */
+    // Assets currently assigned to the authenticated user.
     @GetMapping("/mine")
     @RequiresPermission("ASSET_READ")
     public ResponseEntity<List<AssetResponse>> myAssets() {

@@ -5,7 +5,7 @@ import com.techdesk.asset.asset.entity.AssetAssignmentHistory;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-/** A single entry in an asset's assignment history. */
+// A single entry in an asset's assignment history.
 public record AssetHistoryResponse(
         UUID id,
         UUID assetId,

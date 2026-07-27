@@ -7,13 +7,7 @@ import jakarta.persistence.Table;
 
 import java.util.UUID;
 
-/**
- * Read-only view of the {@code users} table (V2 migration). asset-service only reads users —
- * to resolve an assignee's name for the double-assignment error message and to find IT
- * Managers for warranty alerts — it never writes them (user-service owns the write path).
- * Same physical tenant schema, so a direct JPA mapping is safe and avoids an inter-service
- * call on every assign operation.
- */
+// Read-only view of the users table for resolving assignee names and roles.
 @Entity
 @Table(name = "users")
 public class AssetUser {

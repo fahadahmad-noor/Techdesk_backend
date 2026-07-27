@@ -22,16 +22,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Daily job that alerts IT Managers about assets whose warranty expires within the configured
- * window. Runs outside any HTTP request, so there is no ambient TenantContext — it must
- * iterate every active tenant itself and set the context per-tenant before touching the
- * Hibernate repositories.
- *
- * <p>The active-tenant list is read via raw JDBC (not Hibernate): the TenantIsolationGuard
- * blocks any Hibernate SQL executed without a TenantContext, and the list read is a public-schema
- * bootstrap concern — the same raw-JDBC-for-public-schema pattern the guard itself uses.
- */
+// Daily job alerting IT Managers about expiring asset warranties.
 @Component
 public class WarrantyExpiryJob {
 
@@ -66,7 +57,7 @@ public class WarrantyExpiryJob {
         }
     }
 
-    /** Runs the warranty check for a single tenant under its own TenantContext. */
+    // Runs the warranty check for a single tenant under its own TenantContext.
     void processTenant(String schema) {
         try {
             TenantContext.set(new TenantContext.TenantInfo(schema, schema));
@@ -118,7 +109,7 @@ public class WarrantyExpiryJob {
         return sb.toString();
     }
 
-    /** Reads active tenant schemas from public.tenants via raw JDBC (no Hibernate/guard). */
+    // Reads active tenant schemas from public.tenants via raw JDBC.
     private List<String> activeTenantSchemas() {
         List<String> schemas = new ArrayList<>();
         String sql = "SELECT schema_name FROM public.tenants WHERE status = '" + STATUS_ACTIVE + "'";

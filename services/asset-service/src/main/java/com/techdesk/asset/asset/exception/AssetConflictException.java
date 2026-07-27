@@ -1,6 +1,6 @@
 package com.techdesk.asset.asset.exception;
 
-/** Thrown when creating an asset whose tag already exists in the tenant (→ 409). */
+// Thrown when creating an asset whose tag already exists.
 public class AssetConflictException extends RuntimeException {
 
     public AssetConflictException(String assetTag) {

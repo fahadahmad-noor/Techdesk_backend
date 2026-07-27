@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** {@code @WebMvcTest} slice for {@link AssetController}. */
+// WebMvcTest slice for AssetController.
 @WebMvcTest(
         controllers = AssetController.class,
         excludeAutoConfiguration = SecurityAutoConfiguration.class,

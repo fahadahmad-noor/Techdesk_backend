@@ -7,9 +7,10 @@ spring:
       ddl-auto: validate
 
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:techdesk}
-    username: ${DB_USER:techadmin}
-    password: ${DB_PASSWORD:techsecurepassword}
+    url: jdbc:h2:mem:testdb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: sa
+    driver-class-name: org.h2.Driver
 
   flyway:
     enabled: true

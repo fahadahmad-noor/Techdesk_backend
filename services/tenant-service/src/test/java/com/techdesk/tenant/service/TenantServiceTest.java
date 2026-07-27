@@ -98,7 +98,10 @@ class TenantServiceTest {
         when(tenantRepository.save(any(Tenant.class))).thenReturn(savedTenant);
         doNothing().when(schemaProvisioningService).provisionSchema(anyString());
         doNothing().when(emailService).sendWelcomeEmail(any(), any(), any(), any());
-        when(jdbcTemplate.update(anyString(), any(), any(), any(), any(), any())).thenReturn(1);
+        // createDefaultAdminUser calls: jdbcTemplate.update(sql, id, email, hash, firstName, lastName, roleId)
+        // That is 1 SQL string + 6 parameters → 7 arguments total. All 7 must be matched.
+        when(jdbcTemplate.update(anyString(), any(), any(), any(), any(), any(), any())).thenReturn(1);
+
 
         var response = tenantService.createTenant(validRequest);
 

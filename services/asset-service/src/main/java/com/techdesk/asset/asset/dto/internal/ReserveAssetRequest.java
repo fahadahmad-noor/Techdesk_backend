@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.UUID;
 
-/** Internal request from gadget-service to reserve (assign) an asset to an employee. */
+// Internal request from gadget-service to reserve an asset.
 public record ReserveAssetRequest(
 
         @NotNull(message = "employeeId is required")
