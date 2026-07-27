@@ -4,12 +4,7 @@ TechDesk is a multi-tenant IT Service Management (ITSM) platform built as a set 
 microservices. Each tenant (company) gets a dedicated PostgreSQL schema, enforced at the Hibernate
 connection level, so ticketing, asset, and user data never cross tenant boundaries.
 
-This repository tracks a phased internal roadmap (`Resourcess/roadmap_text.txt`). **All four weeks
-of that roadmap are implemented** — infrastructure, auth, tenant onboarding, RBAC, the ticket
-engine, asset management, gadget request workflow, file service, notifications (email + SSE push),
-SLA engine, reporting, audit service, and security hardening (Phase 6.4) are complete, along with
-the full React frontend for all five roles (Phase "Mega Frontend"). Development is currently at
-**Phase 6.6**.
+The platform is fully implemented and operational — infrastructure, authentication, tenant onboarding, RBAC, ticket engine, asset management, gadget request workflow, file service, notifications (email + SSE push), SLA engine, reporting, audit service, security hardening, and the complete React frontend for all five user roles.
 
 ## Architecture
 
@@ -82,7 +77,7 @@ programmatic Flyway run. Three cooperating mechanisms enforce isolation on every
   permission set (role grants with per-user overrides) before the method executes.
 - **Database**: PostgreSQL row-level security policies on tenant-scoped tables.
 
-### Security hardening (Phase 6.4)
+### Security Hardening
 
 Gateway-level rate limiting (Redis-backed, per-user and per-IP), CORS restricted by tenant domain
 pattern, security headers/CSP, request size limits, and auth account lockout after repeated failed
@@ -90,7 +85,7 @@ logins. A self-authored `SECURITY_REVIEW.md` documents 5 OWASP-class vulnerabili
 fixed, each with a failing test, the fix, and a passing test (including two IDOR/BOLA findings on
 cross-employee ticket and gadget-request access).
 
-### Audit trail (Phase 6.3)
+### Audit Trail
 
 Event-driven, tamper-evident audit log shared via `techdesk-common`'s `audit` package. Every
 write-relevant action across services publishes an `AuditEvent`; the audit-service persists it with
@@ -169,13 +164,6 @@ Most tests are pure unit tests or Mockito-based slice tests and run without exte
 dependencies. A small number of integration tests require a live PostgreSQL instance reachable at
 `localhost:5432` with the expected schema fixtures already provisioned — these are skipped in a
 plain `mvn test` run without that environment.
-
-## Roadmap
-
-Implementation tracks `Resourcess/roadmap_text.txt`. All Week 1–4 items (infrastructure, auth,
-tenant onboarding, RBAC, ticket engine, asset management, gadget request workflow, file service,
-notifications, SLA engine, reporting, audit service, security hardening) are implemented. The
-frontend (all five role portals) is complete. Current work is tracked under Phase 6.6 onward.
 
 ---
 Internal project — Adept Tech Solutions.

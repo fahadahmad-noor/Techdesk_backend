@@ -256,9 +256,14 @@ async function main() {
     },
   });
 
-  const staffNames = [['Alex', 'Rivera'], ['Sam', 'Chen'], ['Jordan', 'Patel']];
+  const staffNames = [
+    { name: ['Alex', 'Rivera'], skills: ['networking', 'hardware'] },
+    { name: ['Sam', 'Chen'], skills: ['software', 'security'] },
+    { name: ['Jordan', 'Patel'], skills: ['hardware', 'software'] },
+  ];
   const staff = [];
-  for (const [firstName, lastName] of staffNames) {
+  for (const s of staffNames) {
+    const [firstName, lastName] = s.name;
     const u = await call('POST', '/users', {
       body: {
         email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}@demo.techdesk.io`,
@@ -266,6 +271,9 @@ async function main() {
       },
     });
     staff.push(u);
+    for (const skill of s.skills) {
+      await call('POST', `/tickets/staff/${u.id}/skills`, { body: { skill } });
+    }
   }
 
   const employeeNames = [

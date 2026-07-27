@@ -170,7 +170,9 @@ public class AssetService {
 
     @Transactional(readOnly = true)
     public Page<AssetResponse> list(String status, String category, String search, Pageable pageable) {
-        return assetRepository.search(status, category, blankToNull(search), pageable).map(AssetResponse::from);
+        String cleanSearch = blankToNull(search);
+        String searchPattern = cleanSearch != null ? "%" + cleanSearch.toLowerCase(java.util.Locale.ROOT) + "%" : null;
+        return assetRepository.search(blankToNull(status), blankToNull(category), searchPattern, pageable).map(AssetResponse::from);
     }
 
     private static String blankToNull(String value) {

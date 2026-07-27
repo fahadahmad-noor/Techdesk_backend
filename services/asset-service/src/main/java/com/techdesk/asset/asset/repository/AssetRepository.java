@@ -39,11 +39,11 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
     @Query("""
             SELECT a FROM Asset a
             WHERE a.deletedAt IS NULL
-              AND (:status   IS NULL OR a.status   = :status)
-              AND (:category IS NULL OR a.category = :category)
-              AND (cast(:search as string) IS NULL
-                   OR LOWER(a.name)     LIKE LOWER(CONCAT('%', cast(:search as string), '%'))
-                   OR LOWER(a.assetTag) LIKE LOWER(CONCAT('%', cast(:search as string), '%')))
+              AND (CAST(:status AS string) IS NULL OR a.status = :status)
+              AND (CAST(:category AS string) IS NULL OR a.category = :category)
+              AND (CAST(:search AS string) IS NULL
+                   OR LOWER(a.name) LIKE :search
+                   OR LOWER(a.assetTag) LIKE :search)
             ORDER BY a.createdAt DESC
             """)
     Page<Asset> search(@Param("status") String status,

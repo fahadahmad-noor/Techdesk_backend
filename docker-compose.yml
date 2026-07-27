@@ -454,7 +454,7 @@ services:
     build:
       # frontend is a sibling directory (separate repo), not nested under Techdesk_backend —
       # this was previously "./frontend" which doesn't exist and failed the build.
-      context: ../frontend
+      context: ./frontend
       dockerfile: Dockerfile
     container_name: frontend
     ports:
@@ -464,9 +464,6 @@ services:
       # gateway is reachable by its service name, not "localhost" (which was the previous
       # hardcoded default and only worked for `npm run dev` on the host).
       VITE_API_PROXY_TARGET: http://api-gateway:8080
-    volumes:
-      - ../frontend:/app
-      - /app/node_modules
     depends_on:
       api-gateway:
         condition: service_healthy
