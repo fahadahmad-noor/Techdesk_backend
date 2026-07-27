@@ -7,6 +7,7 @@ import com.techdesk.auth.entity.User;
 import com.techdesk.auth.exception.UserNotFoundException;
 import com.techdesk.auth.repository.PasswordResetTokenRepository;
 import com.techdesk.auth.repository.SuperAdminRepository;
+import com.techdesk.auth.repository.TenantRepository;
 import com.techdesk.auth.repository.UserRepository;
 import com.techdesk.auth.util.JwtUtil;
 import org.junit.jupiter.api.DisplayName;
@@ -39,6 +40,7 @@ class AuthServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private SuperAdminRepository superAdminRepository;
     @Mock private PasswordResetTokenRepository passwordResetTokenRepository;
+    @Mock private TenantRepository tenantRepository;
     @Mock private TokenService tokenService;
     @Mock private EmailService emailService;
     @Mock private JwtUtil jwtUtil;
@@ -69,9 +71,9 @@ class AuthServiceTest {
         when(superAdminRepository.findByEmail("test@company.com")).thenReturn(Optional.empty());
         when(userRepository.findByEmail("test@company.com"))
                 .thenReturn(Optional.of(user));
-        when(jwtUtil.generateAccessToken(any(), any(), anyString(), any()))
+        when(jwtUtil.generateAccessToken(any(), any(), any(), anyString(), any()))
                 .thenReturn("access.token");
-        when(jwtUtil.generateRefreshToken(any(), any(), anyString(), anyString()))
+        when(jwtUtil.generateRefreshToken(any(), any(), any(), anyString(), anyString()))
                 .thenReturn("refresh.token");
 
         LoginRequest req = new LoginRequest();
@@ -111,10 +113,11 @@ class AuthServiceTest {
         when(jwtUtil.generateAccessToken(
                 eq(user.getId()),
                 any(),
+                any(),
                 eq("IT_MANAGER"),
-                argThat(perms -> perms.contains("VIEW_ALL_TICKETS"))))
+                argThat(perms -> perms.contains("TICKET_VIEW_ALL"))))
                 .thenReturn("access.token");
-        when(jwtUtil.generateRefreshToken(any(), any(), anyString(), anyString()))
+        when(jwtUtil.generateRefreshToken(any(), any(), any(), anyString(), anyString()))
                 .thenReturn("refresh.token");
 
         LoginRequest req = new LoginRequest();
@@ -127,9 +130,10 @@ class AuthServiceTest {
         verify(jwtUtil).generateAccessToken(
                 eq(user.getId()),
                 any(),
+                any(),
                 eq("IT_MANAGER"),
-                argThat(perms -> perms.contains("VIEW_ALL_TICKETS")
-                        && perms.contains("APPROVE_GADGETS")));
+                argThat(perms -> perms.contains("TICKET_VIEW_ALL")
+                        && perms.contains("GADGET_REQUEST_APPROVE")));
     }
 
     @Test
@@ -169,8 +173,8 @@ class AuthServiceTest {
         User user = buildUser("EMPLOYEE");
         when(superAdminRepository.findByEmail(anyString())).thenReturn(Optional.empty());
         when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(user));
-        when(jwtUtil.generateAccessToken(any(), any(), anyString(), any())).thenReturn("a");
-        when(jwtUtil.generateRefreshToken(any(), any(), anyString(), anyString())).thenReturn("r");
+        when(jwtUtil.generateAccessToken(any(), any(), any(), anyString(), any())).thenReturn("a");
+        when(jwtUtil.generateRefreshToken(any(), any(), any(), anyString(), anyString())).thenReturn("r");
 
         LoginRequest req = new LoginRequest();
         req.setEmail("test@company.com");
@@ -182,10 +186,18 @@ class AuthServiceTest {
 
     // --- Forgot Password Tests ---
 
+    private com.techdesk.auth.entity.Tenant buildTenant(String schemaName) {
+        com.techdesk.auth.entity.Tenant tenant = new com.techdesk.auth.entity.Tenant();
+        tenant.setSchemaName(schemaName);
+        return tenant;
+    }
+
     @Test
     @DisplayName("Forgot password for existing email sends reset email")
     void forgotPassword_existingUser_sendsEmail() {
         User user = buildUser("EMPLOYEE");
+        // resolveTenantSchemaForEmail() scans every tenant schema looking for the email.
+        when(tenantRepository.findAll()).thenReturn(List.of(buildTenant("tenant_test")));
         when(userRepository.findByEmail("test@company.com"))
                 .thenReturn(Optional.of(user));
 
@@ -202,6 +214,7 @@ class AuthServiceTest {
     @Test
     @DisplayName("Forgot password for non-existent email returns same generic message")
     void forgotPassword_nonExistentEmail_returnsGenericMessage() {
+        when(tenantRepository.findAll()).thenReturn(List.of(buildTenant("tenant_test")));
         when(userRepository.findByEmail("ghost@company.com")).thenReturn(Optional.empty());
 
         var req = new com.techdesk.auth.dto.request.ForgotPasswordRequest();

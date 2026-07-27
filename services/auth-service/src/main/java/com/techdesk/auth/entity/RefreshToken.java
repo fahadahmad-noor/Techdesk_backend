@@ -5,7 +5,6 @@ import org.springframework.data.redis.core.RedisHash;
 import org.springframework.data.redis.core.TimeToLive;
 import org.springframework.data.redis.core.index.Indexed;
 
-import java.util.UUID;
 
 // Redis entity for an active refresh token — key: "refresh_token:<jti>", TTL: 7 days
 // used=true means the token was already consumed; a second use = replay attack

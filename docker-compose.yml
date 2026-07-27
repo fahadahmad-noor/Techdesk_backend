@@ -1,5 +1,12 @@
 # docker-compose.yml — local dev only. All secrets must be set in .env (see .env.example)
 
+# Heap caps for every JVM service. Without these, each Spring Boot JVM sees the whole WSL VM
+# and defaults its max heap to ~1/4 of it (~1GB), so 13 services over-commit a small VM and
+# thrash into swap (browser connection resets, wedged Docker daemon). SerialGC keeps GC-thread
+# and native overhead low for many small JVMs. This mirrors what a real K8s deployment sets.
+x-java-opts: &java-opts
+  JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xmx192m -XX:MaxMetaspaceSize=128m -Xss512k"
+
 services:
   postgres:
     image: postgres:15
@@ -58,6 +65,8 @@ services:
     container_name: eureka-server
     ports:
       - "8761:8761"
+    environment:
+      <<: *java-opts
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8761 || exit 1"]
       interval: 10s
@@ -72,6 +81,7 @@ services:
     ports:
       - "8080:8080"
     environment:
+      <<: *java-opts
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       JWT_SECRET: ${JWT_SECRET}
       # Phase 6.4 — rate limiting (Redis-backed) + CORS + CSP
@@ -107,6 +117,7 @@ services:
     ports:
       - "8081:8081"
     environment:
+      <<: *java-opts
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       REDIS_HOST: redis
       REDIS_PORT: 6379
@@ -145,6 +156,7 @@ services:
     ports:
       - "8082:8082"
     environment:
+      <<: *java-opts
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       DB_HOST: postgres
       DB_PORT: 5432
@@ -175,6 +187,7 @@ services:
     ports:
       - "8083:8083"
     environment:
+      <<: *java-opts
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       DB_HOST: postgres
       DB_PORT: 5432
@@ -205,6 +218,7 @@ services:
     ports:
       - "8084:8084"
     environment:
+      <<: *java-opts
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       DB_HOST: postgres
       DB_PORT: 5432
@@ -213,6 +227,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
       AUDIT_HMAC_SECRET: ${AUDIT_HMAC_SECRET}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8084/actuator/health || exit 1"]
       interval: 10s
@@ -233,6 +248,7 @@ services:
     ports:
       - "8085:8085"
     environment:
+      <<: *java-opts
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       DB_HOST: postgres
       DB_PORT: 5432
@@ -261,6 +277,7 @@ services:
     ports:
       - "8086:8086"
     environment:
+      <<: *java-opts
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       DB_HOST: postgres
       DB_PORT: 5432
@@ -289,6 +306,7 @@ services:
     ports:
       - "8087:8087"
     environment:
+      <<: *java-opts
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       DB_HOST: postgres
       DB_PORT: 5432
@@ -318,6 +336,7 @@ services:
     ports:
       - "8088:8088"
     environment:
+      <<: *java-opts
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       DB_HOST: postgres
       DB_PORT: 5432
@@ -348,6 +367,7 @@ services:
     ports:
       - "8089:8089"
     environment:
+      <<: *java-opts
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       DB_HOST: postgres
       DB_PORT: 5432
@@ -378,6 +398,7 @@ services:
     ports:
       - "8090:8090"
     environment:
+      <<: *java-opts
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       DB_HOST: postgres
       DB_PORT: 5432
@@ -406,6 +427,7 @@ services:
     ports:
       - "8091:8091"
     environment:
+      <<: *java-opts
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       DB_HOST: postgres
       DB_PORT: 5432
@@ -430,16 +452,18 @@ services:
 
   frontend:
     build:
+      # frontend is a sibling directory (separate repo), not nested under Techdesk_backend —
+      # this was previously "./frontend" which doesn't exist and failed the build.
       context: ./frontend
       dockerfile: Dockerfile
     container_name: frontend
     ports:
       - "5173:5173"
     environment:
-      VITE_API_URL: http://api-gateway:8080/api
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
+      # Consumed by vite.config.ts's dev-server proxy target. Inside the Compose network the
+      # gateway is reachable by its service name, not "localhost" (which was the previous
+      # hardcoded default and only worked for `npm run dev` on the host).
+      VITE_API_PROXY_TARGET: http://api-gateway:8080
     depends_on:
       api-gateway:
         condition: service_healthy

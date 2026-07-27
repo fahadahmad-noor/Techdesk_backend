@@ -1,5 +1,6 @@
 package com.techdesk.ticket.category.service;
 
+import com.techdesk.ticket.ai.service.AiTriageService;
 import com.techdesk.ticket.category.dto.response.PriorityPreviewResponse;
 import com.techdesk.ticket.category.entity.PriorityRule;
 import com.techdesk.ticket.category.repository.PriorityRuleRepository;
@@ -41,6 +42,7 @@ public class PriorityEngine {
 
     private final PriorityRuleRepository ruleRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final AiTriageService aiTriageService;
 
     /**
      * Maximum score difference between top-2 buckets that triggers a conflict
@@ -50,15 +52,47 @@ public class PriorityEngine {
     private int conflictThreshold;
 
     public PriorityEngine(PriorityRuleRepository ruleRepository,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            AiTriageService aiTriageService) {
         this.ruleRepository = ruleRepository;
         this.eventPublisher = eventPublisher;
+        this.aiTriageService = aiTriageService;
     }
 
     // Evaluates priority for a ticket without persisting anything and returns a full scoring breakdown.
+    // Strategy: try AI triage first; on null (AI disabled/unavailable) fall back to keyword rules.
     public PriorityPreviewResponse evaluate(UUID categoryId,
                                             String description,
                                             String reporterDept) {
+        return evaluate(categoryId, null, description, reporterDept);
+    }
+
+    // Overload that also accepts a ticket title for richer AI triage context.
+    public PriorityPreviewResponse evaluate(UUID categoryId,
+                                            String title,
+                                            String description,
+                                            String reporterDept) {
+
+        // ── Step 1: attempt AI triage ──────────────────────────────────────
+        AiTriageService.TriageResult aiResult = aiTriageService.triagePriority(
+                title != null ? title : "", description, reporterDept);
+
+        if (aiResult != null) {
+            log.info("AI triage succeeded: priority={} for category={}", aiResult.priority(), categoryId);
+            Map<String, Integer> emptyBuckets = new LinkedHashMap<>();
+            emptyBuckets.put("CRITICAL", 0);
+            emptyBuckets.put("HIGH",     0);
+            emptyBuckets.put("MEDIUM",   0);
+            emptyBuckets.put("LOW",      0);
+            // Stamp the AI-chosen bucket with a nominal score of 100 for transparency.
+            emptyBuckets.put(aiResult.priority(), 100);
+            return new PriorityPreviewResponse(
+                    aiResult.priority(), emptyBuckets, false, List.of(),
+                    "AI triage: " + aiResult.reasoning());
+        }
+
+        // ── Step 2: AI unavailable — fall back to keyword rules ────────────
+        log.info("AI triage unavailable — using keyword rule engine for category={}", categoryId);
 
         List<PriorityRule> rules = ruleRepository.findByCategoryIdAndIsActiveTrue(categoryId);
 

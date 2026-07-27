@@ -8,7 +8,6 @@ import com.techdesk.ticket.category.repository.TicketCategoryRepository;
 import com.techdesk.ticket.category.service.PriorityEngine;
 import com.techdesk.ticket.ticket.client.NotificationClient;
 import com.techdesk.ticket.ticket.client.SlaClient;
-import com.techdesk.ticket.ticket.client.dto.SlaPolicyResponse;
 import com.techdesk.ticket.ticket.dto.request.CreateCommentRequest;
 import com.techdesk.ticket.ticket.dto.request.CreateTicketRequest;
 import com.techdesk.ticket.ticket.dto.request.UpdateTicketStatusRequest;
@@ -101,9 +100,12 @@ public class TicketService {
         var category = categoryRepository.findById(req.categoryId())
                 .orElseThrow(() -> new CategoryNotFoundException(req.categoryId()));
 
-        // Priority engine is read-only
-        var preview  = priorityEngine.evaluate(req.categoryId(), req.description(), req.reporterDept());
+        // Priority engine: try AI triage first, fall back to keyword rules.
+        // The 4-arg overload passes the title for richer AI context.
+        var preview  = priorityEngine.evaluate(req.categoryId(), req.title(), req.description(), req.reporterDept());
         String priority = preview.predictedPriority();
+        // Capture AI reasoning (if any) for the audit trail — Option A: store, not discard.
+        String priorityReason = preview.defaultReason() != null ? preview.defaultReason() : "rule-engine";
 
         var ticket = new Ticket(
                 UUID.randomUUID(),
@@ -120,9 +122,10 @@ public class TicketService {
 
         var saved = ticketRepository.save(ticket);
 
-        // Audit log
+        // Audit log — include AI triage source and reasoning for traceability.
         writeLog(saved, null, reporterId, "CREATED",
-                String.format("{\"priority\":\"%s\",\"source\":\"engine\"}", priority));
+                String.format("{\"priority\":\"%s\",\"source\":\"%s\"}", priority,
+                        priorityReason.replace("\"", "'")));
 
         // Central signed audit trail (async, HMAC-signed → public.audit_logs)
         auditEventPublisher.publish("TICKET_CREATED", AUDIT_ENTITY_TICKET, saved.getId(),
@@ -324,18 +327,18 @@ public class TicketService {
                 .toList();
     }
 
-    // Looks up the SLA policy for this category + priority and stamps sla_due_at on the ticket.
-    // Uses calendar time (now + resolutionHours) for a fast, simple deadline at creation; the
-    // business-hours-aware refinement lives in sla-service. Best-effort: if sla-service is down
-    // or has no matching policy, the ticket is still created — just without an SLA deadline.
+    // Stamps sla_due_at from sla-service's business-hours-aware deadline calculation (which only
+    // counts the tenant's configured working hours, skipping nights/weekends/holidays) rather than
+    // naive now+resolutionHours calendar time — so a ticket filed Friday 5pm with a 4h SLA is due
+    // Monday afternoon, not over the weekend. Best-effort: if sla-service is down or has no matching
+    // policy, the ticket is still created — just without an SLA deadline.
     private void stampSlaDeadline(Ticket ticket, UUID categoryId, String priority) {
         try {
-            ResponseEntity<SlaPolicyResponse> resp = slaClient.getPolicy(categoryId, priority);
+            ResponseEntity<LocalDateTime> resp = slaClient.getDeadline(categoryId, priority);
             if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
-                int hours = resp.getBody().resolutionTimeHours();
-                ticket.setSlaDeadline(LocalDateTime.now().plusHours(hours));
-                log.info("Ticket SLA deadline set to +{}h for category={} priority={}",
-                        hours, categoryId, priority);
+                ticket.setSlaDeadline(resp.getBody());
+                log.info("Ticket SLA deadline (business-hours-aware) set to {} for category={} priority={}",
+                        resp.getBody(), categoryId, priority);
             }
         } catch (FeignException.NotFound nf) {
             log.debug("No SLA policy for category={} priority={} — ticket created without deadline",

@@ -22,6 +22,7 @@ class JwtUtilTest {
             "supercalifragilisticexpialidociousmysticalsecretsignkeytechdesk2026";
     private static final long ACCESS_EXP  = 900_000L;   // 15 min
     private static final long REFRESH_EXP = 604_800_000L; // 7 days
+    private static final String EMAIL = "test@techdesk.io";
 
     @BeforeEach
     void setUp() {
@@ -33,9 +34,19 @@ class JwtUtilTest {
     void accessToken_containsUserId() {
         UUID userId = UUID.randomUUID();
         String token = jwtUtil.generateAccessToken(
-                userId, "tenant_test", "EMPLOYEE", List.of("CREATE_TICKET"));
+                userId, EMAIL, "tenant_test", "EMPLOYEE", List.of("CREATE_TICKET"));
 
         assertEquals(userId, jwtUtil.extractUserId(token));
+    }
+
+    @Test
+    @DisplayName("Access token contains correct email claim")
+    void accessToken_containsEmail() {
+        UUID userId = UUID.randomUUID();
+        String token = jwtUtil.generateAccessToken(
+                userId, EMAIL, "tenant_test", "EMPLOYEE", List.of());
+
+        assertEquals(EMAIL, jwtUtil.extractEmail(token));
     }
 
     @Test
@@ -43,7 +54,7 @@ class JwtUtilTest {
     void accessToken_containsTenantId() {
         UUID userId = UUID.randomUUID();
         String token = jwtUtil.generateAccessToken(
-                userId, "tenant_companya", "IT_STAFF", List.of());
+                userId, EMAIL, "tenant_companya", "IT_STAFF", List.of());
 
         assertEquals("tenant_companya", jwtUtil.extractTenantId(token));
     }
@@ -53,7 +64,7 @@ class JwtUtilTest {
     void accessToken_containsRole() {
         UUID userId = UUID.randomUUID();
         String token = jwtUtil.generateAccessToken(
-                userId, "tenant_test", "IT_MANAGER", List.of());
+                userId, EMAIL, "tenant_test", "IT_MANAGER", List.of());
 
         assertEquals("IT_MANAGER", jwtUtil.extractRole(token));
     }
@@ -62,7 +73,7 @@ class JwtUtilTest {
     @DisplayName("Access token type claim is 'access'")
     void accessToken_typeIsAccess() {
         String token = jwtUtil.generateAccessToken(
-                UUID.randomUUID(), "tenant_test", "EMPLOYEE", List.of());
+                UUID.randomUUID(), EMAIL, "tenant_test", "EMPLOYEE", List.of());
 
         assertEquals("access", jwtUtil.extractType(token));
     }
@@ -72,7 +83,7 @@ class JwtUtilTest {
     void refreshToken_typeIsRefresh() {
         String jti = UUID.randomUUID().toString();
         String token = jwtUtil.generateRefreshToken(
-                UUID.randomUUID(), "tenant_test", "EMPLOYEE", jti);
+                UUID.randomUUID(), EMAIL, "tenant_test", "EMPLOYEE", jti);
 
         assertEquals("refresh", jwtUtil.extractType(token));
     }
@@ -82,7 +93,7 @@ class JwtUtilTest {
     void refreshToken_containsJti() {
         String jti = UUID.randomUUID().toString();
         String token = jwtUtil.generateRefreshToken(
-                UUID.randomUUID(), "tenant_test", "SUPER_ADMIN", jti);
+                UUID.randomUUID(), EMAIL, "tenant_test", "SUPER_ADMIN", jti);
 
         assertEquals(jti, jwtUtil.extractJti(token));
     }
@@ -91,7 +102,7 @@ class JwtUtilTest {
     @DisplayName("Valid token is recognized as valid")
     void isTokenValid_returnsTrue_forValidToken() {
         String token = jwtUtil.generateAccessToken(
-                UUID.randomUUID(), "tenant_test", "EMPLOYEE", List.of());
+                UUID.randomUUID(), EMAIL, "tenant_test", "EMPLOYEE", List.of());
 
         assertTrue(jwtUtil.isTokenValid(token));
     }
@@ -102,7 +113,7 @@ class JwtUtilTest {
         // Create a JwtUtil with -1ms expiration (already expired)
         JwtUtil expiredJwtUtil = new JwtUtil(SECRET, -1L, -1L);
         String token = expiredJwtUtil.generateAccessToken(
-                UUID.randomUUID(), "tenant_test", "EMPLOYEE", List.of());
+                UUID.randomUUID(), EMAIL, "tenant_test", "EMPLOYEE", List.of());
 
         assertFalse(expiredJwtUtil.isTokenValid(token));
     }
@@ -111,7 +122,7 @@ class JwtUtilTest {
     @DisplayName("Tampered token is recognized as invalid")
     void isTokenValid_returnsFalse_forTamperedToken() {
         String token = jwtUtil.generateAccessToken(
-                UUID.randomUUID(), "tenant_test", "EMPLOYEE", List.of());
+                UUID.randomUUID(), EMAIL, "tenant_test", "EMPLOYEE", List.of());
         String tampered = token.substring(0, token.lastIndexOf('.') + 1) + "invalidsignature";
 
         assertFalse(jwtUtil.isTokenValid(tampered));

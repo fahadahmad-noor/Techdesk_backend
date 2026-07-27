@@ -8,8 +8,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 // Resolves gadget permissions from the user's role claim.
 @Component

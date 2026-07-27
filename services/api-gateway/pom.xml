@@ -66,4 +66,16 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Without this, `mvn package` produces a plain (non-executable) jar with no
+                 Main-Class manifest attribute — "no main manifest attribute, in app.jar" at
+                 `java -jar` time. Every other service declares this explicitly; this one didn't. -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
 </project>

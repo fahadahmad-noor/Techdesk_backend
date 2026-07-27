@@ -149,6 +149,38 @@ public class GadgetRequestService {
         return GadgetRequestResponse.from(request);
     }
 
+    // Manually retries the asset-availability check for a request stuck in IN_PROCUREMENT.
+    // Fixes the "stuck forever" bug: previously the only transition out of IN_PROCUREMENT
+    // was cancel() — nothing ever re-checked whether an asset had since become available.
+    @Transactional
+    public GadgetRequestResponse retryProcurement(UUID id) {
+        GadgetRequest request = load(id);
+        guardStatus(request, "IN_PROCUREMENT", "retry procurement for");
+        request = proceedToAvailability(request);
+        return GadgetRequestResponse.from(request);
+    }
+
+    // Sweeps every IN_PROCUREMENT request in the current tenant and retries availability.
+    // Called by ProcurementRetryJob on a schedule so fulfillment doesn't rely purely on a
+    // human noticing new stock and clicking retry. Each request is retried independently —
+    // one failure must not abort the sweep. Returns how many moved out of IN_PROCUREMENT.
+    @Transactional
+    public int retryAllInProcurement() {
+        int movedCount = 0;
+        for (GadgetRequest request : requestRepository.findByStatus("IN_PROCUREMENT")) {
+            try {
+                String statusBefore = request.getStatus();
+                GadgetRequest updated = proceedToAvailability(request);
+                if (!"IN_PROCUREMENT".equals(updated.getStatus())) {
+                    movedCount++;
+                }
+            } catch (Exception ex) {
+                log.error("Procurement retry failed for gadget request {}", request.getId(), ex);
+            }
+        }
+        return movedCount;
+    }
+
     // Cancels request from any non-terminal state.
     @Transactional
     public GadgetRequestResponse cancel(UUID id) {
@@ -229,8 +261,14 @@ public class GadgetRequestService {
         return request;
     }
 
-    // Routes to procurement if no asset is available.
+    // Routes to procurement if no asset is available. A no-op if the request is already
+    // IN_PROCUREMENT (e.g. a retry that still finds no stock) — IN_PROCUREMENT -> IN_PROCUREMENT
+    // isn't a legal transition per GadgetRequestStatusMachine, and retrying would otherwise
+    // either throw or re-fire the "routed to procurement" notification/audit on every sweep.
     private GadgetRequest routeToProcurement(GadgetRequest request) {
+        if ("IN_PROCUREMENT".equals(request.getStatus())) {
+            return request;
+        }
         String oldStatus = request.moveTo("IN_PROCUREMENT");
         request = requestRepository.save(request);
         audit("GADGET_IN_PROCUREMENT", request, oldStatus, request.getStatus());

@@ -27,11 +27,21 @@ public class FileAccessGuard {
     }
 
     public void assertCanRead(FileAttachment attachment, UUID currentUserId) {
+        assertCanReadParent(attachment.getParentType(), attachment.getParentId(), currentUserId);
+    }
+
+    // Same rule as assertCanRead, but keyed on the parent directly — used by list-by-parent,
+    // where every returned row shares one parentType/parentId so there's one check, not one per row.
+    public void assertCanReadParent(String parentType, UUID parentId, UUID currentUserId) {
         if (hasElevatedRole()) return;
 
-        ParentAccessInfo info = fetchAccessInfo(attachment);
+        ParentAccessInfo info = switch (parentType) {
+            case "TICKET"          -> ticketClient.getAccessInfo(parentId);
+            case "GADGET_REQUEST"  -> gadgetRequestClient.getAccessInfo(parentId);
+            default -> throw new FileAccessDeniedException();
+        };
 
-        boolean allowed = switch (attachment.getParentType()) {
+        boolean allowed = switch (parentType) {
             case "TICKET" -> currentUserId.equals(info.reporterId())
                           || currentUserId.equals(info.assignedTo());
             case "GADGET_REQUEST" -> currentUserId.equals(info.ownerId());
@@ -51,13 +61,5 @@ public class FileAccessGuard {
                 .map(GrantedAuthority::getAuthority)
                 .anyMatch(a -> a.equals("ROLE_IT_MANAGER") || a.equals("ROLE_COMPANY_ADMIN")
                             || a.equals("ROLE_SUPER_ADMIN"));
-    }
-
-    private ParentAccessInfo fetchAccessInfo(FileAttachment attachment) {
-        return switch (attachment.getParentType()) {
-            case "TICKET"          -> ticketClient.getAccessInfo(attachment.getParentId());
-            case "GADGET_REQUEST"  -> gadgetRequestClient.getAccessInfo(attachment.getParentId());
-            default -> throw new FileAccessDeniedException();
-        };
     }
 }

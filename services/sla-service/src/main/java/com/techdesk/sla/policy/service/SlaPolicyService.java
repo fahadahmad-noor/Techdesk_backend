@@ -74,6 +74,13 @@ public class SlaPolicyService {
     }
 
     @Transactional(readOnly = true)
+    public List<SlaPolicyResponse> getAllPolicies() {
+        return repository.findAll().stream()
+                .map(SlaPolicyResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public Optional<SlaPolicyResponse> getPolicyByCategoryAndPriority(UUID categoryId, String priority) {
         return repository.findByCategoryIdAndPriority(categoryId, priority)
                 .map(SlaPolicyResponse::from);

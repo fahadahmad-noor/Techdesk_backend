@@ -90,7 +90,7 @@ class TicketServiceTest {
     @DisplayName("createTicket — priority engine is called and priority is applied")
     void createTicket_callsEngine_usesPriority() {
         when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(mockCategory()));
-        when(priorityEngine.evaluate(any(), any(), any())).thenReturn(highPreview());
+        when(priorityEngine.evaluate(any(), any(), any(), any())).thenReturn(highPreview());
         when(autoAssignmentEngine.assign(any(), any(), any())).thenReturn(new AssignmentOutcome(null, "{}"));
         when(ticketRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(logRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -99,7 +99,7 @@ class TicketServiceTest {
         TicketResponse result = ticketService.createTicket(req, reporterId, "EMPLOYEE");
 
         assertThat(result.priority()).isEqualTo("HIGH");
-        verify(priorityEngine, times(1)).evaluate(categoryId, "Cannot connect to VPN", "Engineering");
+        verify(priorityEngine, times(1)).evaluate(categoryId, "VPN issue", "Cannot connect to VPN", "Engineering");
     }
 
     // Scenario 2: createTicket publishes TicketStatusChangedEvent
@@ -107,7 +107,7 @@ class TicketServiceTest {
     @DisplayName("createTicket — publishes TicketStatusChangedEvent with OPEN status")
     void createTicket_publishesEvent() {
         when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(mockCategory()));
-        when(priorityEngine.evaluate(any(), any(), any())).thenReturn(mediumPreview());
+        when(priorityEngine.evaluate(any(), any(), any(), any())).thenReturn(mediumPreview());
         when(autoAssignmentEngine.assign(any(), any(), any())).thenReturn(new AssignmentOutcome(null, "{}"));
         when(ticketRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(logRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -123,7 +123,7 @@ class TicketServiceTest {
     @DisplayName("createTicket — writes CREATED entry to assignment log")
     void createTicket_writesAssignmentLog() {
         when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(mockCategory()));
-        when(priorityEngine.evaluate(any(), any(), any())).thenReturn(mediumPreview());
+        when(priorityEngine.evaluate(any(), any(), any(), any())).thenReturn(mediumPreview());
         when(autoAssignmentEngine.assign(any(), any(), any())).thenReturn(new AssignmentOutcome(null, "{}"));
         when(ticketRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(logRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));

@@ -11,4 +11,7 @@ public interface AssetUserRepository extends JpaRepository<AssetUser, UUID> {
 
     // Recipients for role-targeted notifications.
     List<AssetUser> findByRoleAndStatus(String role, String status);
+
+    // Active users, name-ordered — backs the assign-asset employee picker.
+    List<AssetUser> findByStatusOrderByFirstNameAscLastNameAsc(String status);
 }

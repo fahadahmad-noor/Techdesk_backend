@@ -138,7 +138,7 @@ class NotificationResilienceTest {
             // Arrange
             Ticket persistedTicket = savedTicket("OPEN");
             when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category()));
-            when(priorityEngine.evaluate(any(), any(), any())).thenReturn(mediumPreview());
+            when(priorityEngine.evaluate(any(), any(), any(), any())).thenReturn(mediumPreview());
             when(ticketRepository.save(any())).thenReturn(persistedTicket);
             // Auto-assignment engine finds no staff → ticket stays OPEN (no second notify call)
             when(autoAssignmentEngine.assign(any(), any(), any()))
@@ -171,7 +171,7 @@ class NotificationResilienceTest {
             assignedTicket.assignTo(staffId);
 
             when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category()));
-            when(priorityEngine.evaluate(any(), any(), any())).thenReturn(mediumPreview());
+            when(priorityEngine.evaluate(any(), any(), any(), any())).thenReturn(mediumPreview());
             // First save (create) returns OPEN, second save (assign) returns AUTO_ASSIGNED
             when(ticketRepository.save(any()))
                     .thenReturn(openTicket)

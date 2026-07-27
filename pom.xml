@@ -19,6 +19,10 @@
     <properties>
         <java.version>17</java.version>
         <spring-cloud.version>2023.0.1</spring-cloud.version>
+        <!-- Default: run everything locally. CI passes -DskipITs=true to skip tests annotated
+             @DisabledIfSystemProperty(named = "skipITs", matches = "true") — those need a live,
+             fully-provisioned Postgres tenant schema that CI doesn't have. -->
+        <skipITs>false</skipITs>
     </properties>
 
     <modules>
@@ -59,5 +63,38 @@
                 </plugin>
             </plugins>
         </pluginManagement>
+        <plugins>
+            <!-- No module configures surefire itself, so this must live directly under
+                 <plugins> (not just pluginManagement) to actually apply to every child module.
+                 Without this, -DskipITs=true on the mvn CLI never reaches the forked test JVM,
+                 so @DisabledIfSystemProperty(named = "skipITs", ...) never actually fires and
+                 CI's "unit test" step silently still runs the DB-dependent integration tests. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <skipITs>${skipITs}</skipITs>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+
+            <!-- Java lint gate (roadmap 6.5). Runs via `mvn checkstyle:check` in CI against a
+                 focused, real-issue ruleset (dead imports, string ==, empty blocks, fall-through,
+                 etc.) — not cosmetic style. Config path resolves from the reactor root for every
+                 child module. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <version>3.3.1</version>
+                <configuration>
+                    <configLocation>${maven.multiModuleProjectDirectory}/config/checkstyle/checkstyle.xml</configLocation>
+                    <includeTestSourceDirectory>false</includeTestSourceDirectory>
+                    <consoleOutput>true</consoleOutput>
+                    <failOnViolation>true</failOnViolation>
+                    <violationSeverity>error</violationSeverity>
+                </configuration>
+            </plugin>
+        </plugins>
     </build>
 </project>

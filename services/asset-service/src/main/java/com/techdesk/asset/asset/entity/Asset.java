@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -49,6 +50,10 @@ public class Asset {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
     protected Asset() {}
 
     // Creates a new AVAILABLE asset.
@@ -92,8 +97,20 @@ public class Asset {
         this.assignedTo = null;
     }
 
-    // Updates lifecycle status directly for admin edits.
+    // Updates lifecycle status directly for admin edits (e.g. AVAILABLE -> UNDER_REPAIR,
+    // UNDER_REPAIR -> AVAILABLE, -> LOST/DAMAGED/RETIRED). Deliberately excludes ASSIGNED
+    // in either direction: an admin edit must never be able to move an asset off ASSIGNED
+    // without going through markReturned() (which clears assignedTo and closes the open
+    // history row), nor move it onto ASSIGNED without going through assignTo() (which
+    // records who it was assigned to). Skipping those paths previously let an asset end up
+    // with status=AVAILABLE while assignedTo was still populated and its history row was
+    // still open, corrupting later assign/unassign calls.
     public void changeStatus(String newStatus) {
+        if (STATUS_ASSIGNED.equals(status) || STATUS_ASSIGNED.equals(newStatus)) {
+            throw new InvalidAssetStateException(
+                    "Asset " + assetTag + " status cannot be changed directly while ASSIGNED; " +
+                    "use the return/assign endpoints instead.");
+        }
         this.status = newStatus;
     }
 
@@ -123,4 +140,5 @@ public class Asset {
     public LocalDate getWarrantyExpiry() { return warrantyExpiry; }
     public LocalDateTime getCreatedAt()  { return createdAt; }
     public LocalDateTime getDeletedAt()  { return deletedAt; }
+    public Long getVersion()             { return version; }
 }

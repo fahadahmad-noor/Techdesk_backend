@@ -32,10 +32,16 @@ public class SlaPolicyController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.createOrUpdatePolicy(request));
     }
 
+    // categoryId is optional — the admin "SLA Settings" Policies tab lists every policy
+    // across all categories in one table, and previously had no way to call this endpoint
+    // without a mandatory categoryId (always 400'd on page load).
     @GetMapping
     @PreAuthorize("hasAnyRole('COMPANY_ADMIN','IT_MANAGER')")
-    public ResponseEntity<List<SlaPolicyResponse>> getByCategory(@RequestParam("categoryId") UUID categoryId) {
-        return ResponseEntity.ok(service.getPoliciesByCategory(categoryId));
+    public ResponseEntity<List<SlaPolicyResponse>> getByCategory(
+            @RequestParam(value = "categoryId", required = false) UUID categoryId) {
+        return ResponseEntity.ok(categoryId != null
+                ? service.getPoliciesByCategory(categoryId)
+                : service.getAllPolicies());
     }
 
     @DeleteMapping("/{id}")

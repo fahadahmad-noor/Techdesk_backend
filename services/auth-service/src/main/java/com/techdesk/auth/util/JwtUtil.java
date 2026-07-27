@@ -33,11 +33,14 @@ public class JwtUtil {
         this.refreshExpirationMs = refreshExpirationMs;
     }
 
-    // Builds a short-lived access token with userId, tenantId, role, and permissions
-    public String generateAccessToken(UUID userId, String tenantId, String role,
+    // Builds a short-lived access token with userId (as the JWT subject), email, tenantId,
+    // role, and permissions. The frontend decodes this token client-side (jwt-decode) to build
+    // its CurrentUser, so any claim added/renamed here must stay in sync with frontend/src/lib/jwt.ts.
+    public String generateAccessToken(UUID userId, String email, String tenantId, String role,
                                       List<String> permissions) {
         return Jwts.builder()
                 .subject(userId.toString())
+                .claim("email", email)
                 .claim("tenantId", tenantId)
                 .claim("role", role)
                 .claim("permissions", permissions)
@@ -48,10 +51,11 @@ public class JwtUtil {
                 .compact();
     }
 
-    // Builds a long-lived refresh token — role is embedded so rotation doesn't need a DB call
-    public String generateRefreshToken(UUID userId, String tenantId, String role, String jti) {
+    // Builds a long-lived refresh token — email/role are embedded so rotation doesn't need a DB call
+    public String generateRefreshToken(UUID userId, String email, String tenantId, String role, String jti) {
         return Jwts.builder()
                 .subject(userId.toString())
+                .claim("email", email)
                 .claim("tenantId", tenantId)
                 .claim("role", role)
                 .claim("type", "refresh")
@@ -73,6 +77,10 @@ public class JwtUtil {
 
     public UUID extractUserId(String token) {
         return UUID.fromString(extractAllClaims(token).getSubject());
+    }
+
+    public String extractEmail(String token) {
+        return extractAllClaims(token).get("email", String.class);
     }
 
     public String extractTenantId(String token) {
